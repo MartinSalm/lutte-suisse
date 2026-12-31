@@ -18,16 +18,18 @@ A live fight: you are the wrestler on the left, Kari the one on the right. Each 
 
 | Button | Keys | When |
 |---|---|---|
-| Oben / En haut / Sopra / High | ↑ or W | Kari flashes red and a red ring shows on your shoulders |
-| Unten / En bas / Sotto / Low | ↓ or S | Kari flashes red and a red ring shows on your knees |
-| Angriff / Attaque / Attacco / Attack | →, D or space | While he is dizzy, after a block. At other times it barely moves him, and during his wind-up it walks into his attack |
+| Kurz | ↑ or W | Kari announces a Kurz, a pull at your shoulders |
+| Brienzer (Brienz in French) | ↓ or S | Kari announces a Brienzer, which goes for your legs |
+| Übersprung (saut croisé in French) | →, D or space | The counter-throw, while he is dizzy after your counter. At other times it barely moves him, and during his wind-up it walks into his attack |
 
 - A block in the last third of his wind-up is perfect: he stays dizzy longer.
 - Blocking the wrong side lets his attack through. Blocking before he winds up leaves you stuck for a moment.
-- After 12 seconds, he sometimes fakes: the ring jumps to the other side part-way through. Blocking before it settles leaves you stuck.
+- After 12 seconds, he sometimes fakes: he switches to the other throw part-way through. Blocking before it settles leaves you stuck.
 - Each block makes his next wind-up shorter. Attacks cost stamina, which comes back over time.
 
 Push the balance all the way to his side to throw him flat on his back. After 60 seconds without a throw, the fight is a draw (gestellt).
+
+Kurz, Brienzer and Übersprung are three of the main Schwingen throws (the federation's manuals). Schwingen has no names for blocks, so the buttons are named after the throw you counter.
 
 ## Architecture
 
