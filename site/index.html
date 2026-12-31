@@ -22,11 +22,14 @@ select{font:inherit;font-size:16px;border:0;border-radius:10px;padding:8px 10px;
 .clock{background:#fff;color:var(--red);border-radius:20px;padding:4px 12px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .stage{position:relative;border-radius:14px;overflow:hidden;border:4px solid #fff;background:#9fd3f0;box-shadow:0 10px 30px rgba(0,0,0,.3)}
 canvas{display:block;width:100%;aspect-ratio:16/9}
-.panel{position:absolute;inset:0;display:grid;place-content:center;gap:12px;text-align:center;background:rgba(28,20,16,.55);padding:16px}
+.panel{position:absolute;inset:0;display:grid;place-content:safe center;overflow-y:auto;gap:12px;text-align:center;background:rgba(28,20,16,.55);padding:16px}
 .panel[hidden]{display:none}
 .panel h2{font:400 clamp(26px,5vw,44px)/1.05 'Archivo Black',Impact,sans-serif;margin:0}
 .panel p{margin:0;max-width:34em}
 .panel button{justify-self:center;background:#fff;color:var(--red);font-weight:700;padding:10px 26px}
+.levels{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;font-weight:700}
+.levels button{background:rgba(255,255,255,.18);color:#fff;padding:8px 16px;box-shadow:inset 0 0 0 2px #fff}
+.levels button[aria-pressed=true]{background:#fff;color:var(--red)}
 .meter{position:relative;height:18px;margin:14px 0 4px;border-radius:9px;background:linear-gradient(90deg,var(--deep),#fff 50%,var(--deep))}
 .meter b{position:absolute;top:-5px;width:6px;height:28px;margin-left:-3px;border-radius:3px;background:var(--ink);box-shadow:0 0 0 2px #fff}
 .ends{display:flex;justify-content:space-between;font-size:13px;opacity:.9}
@@ -39,7 +42,7 @@ button{font:inherit;cursor:pointer;border:0;border-radius:12px;min-height:44px;t
 .controls span{display:block;font-size:13px;line-height:1.35}
 button:focus-visible{outline:3px solid #ffd84d;outline-offset:2px}
 footer{margin-top:16px;font-size:13px;opacity:.85}
-@media(max-width:600px){.keys{display:none}}
+@media(max-width:600px){.keys{display:none}header p{order:3;flex-basis:100%}.panel{position:static;background:var(--ink);gap:10px}.panel p{font-size:14px;line-height:1.45}}
 </style>
 </head>
 <body>
@@ -64,6 +67,12 @@ footer{margin-top:16px;font-size:13px;opacity:.85}
 <div class="panel" id="panel">
 <h2 id="panelTitle"></h2>
 <p id="panelText"></p>
+<div class="levels" role="group" aria-labelledby="levelLabel">
+<span id="levelLabel" data-i18n="level"></span>
+<button type="button" data-level="easy" data-i18n="easy"></button>
+<button type="button" data-level="normal" data-i18n="normal"></button>
+<button type="button" data-level="hard" data-i18n="hard"></button>
+</div>
 <button id="startButton" type="button"></button>
 </div>
 </div>
@@ -88,6 +97,23 @@ const RULES = {
   kariHit: 15, counterHit: 13, pokeHit: 2,
   attackCost: 18, staminaPerSecond: 24
 };
+// Easy leaves time to react: long wind-ups, no fakes until late. Hard needs quick reflexes.
+const LEVELS = {
+  easy: {windupStart: 1500, windupMin: 950, windupStep: 30, feintsAfter: 30, feintChance: 0.2, kariHit: 12, dizzy: 1000, dizzyPerfect: 1500},
+  normal: {},
+  hard: {windupStart: 650, windupMin: 300, windupStep: 40, feintsAfter: 5, feintChance: 0.5, kariHit: 18, idleMin: 700, idleMax: 1400}
+};
+const LEVEL_KEY = 'lutte-suisse-level';
+let level = 'normal';
+try {
+  const savedLevel = localStorage.getItem(LEVEL_KEY);
+  if (LEVELS[savedLevel]) {
+    level = savedLevel;
+  }
+} catch {
+  // Storage unavailable: normal until the visitor picks another level.
+}
+let rules = {...RULES, ...LEVELS[level]};
 const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
 const $ = id => document.getElementById(id);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -99,6 +125,7 @@ let background = null;
 // ---------- languages ----------
 const TEXTS = {
   fr: {
+    level: 'Difficulté', easy: 'Facile', normal: 'Normal', hard: 'Difficile',
     title: 'Lutte suisse', tagline: 'Mets Kari sur le dos dans la sciure.', you: 'Toi',
     canvas: 'Deux lutteurs se tiennent par la culotte dans un rond de sciure, devant un chalet, une vache, un lac et les Alpes',
     introTitle: 'Prêt ?',
@@ -112,6 +139,7 @@ const TEXTS = {
     drawTitle: 'Passe nulle', drawText: '60 secondes et personne sur le dos. Honneur aux deux.'
   },
   de: {
+    level: 'Schwierigkeit', easy: 'Leicht', normal: 'Mittel', hard: 'Schwer',
     title: 'Schwingen', tagline: 'Leg Kari flach auf den Rücken ins Sägemehl.', you: 'Du',
     canvas: 'Zwei Schwinger halten sich an der Zwilchhose im Sägemehlring, vor einem Chalet, einer Kuh, einem See und den Alpen',
     introTitle: 'Bereit?',
@@ -125,6 +153,7 @@ const TEXTS = {
     drawTitle: 'Gestellt', drawText: '60 Sekunden und keiner auf dem Rücken. Ehre beiden.'
   },
   it: {
+    level: 'Difficoltà', easy: 'Facile', normal: 'Normale', hard: 'Difficile',
     title: 'Lotta svizzera', tagline: 'Metti Kari sulla schiena nella segatura.', you: 'Tu',
     canvas: 'Due lottatori si tengono per i pantaloni di lotta in un cerchio di segatura, davanti a uno chalet, una mucca, un lago e le Alpi',
     introTitle: 'Pronto?',
@@ -138,6 +167,7 @@ const TEXTS = {
     drawTitle: 'Pari', drawText: '60 secondi e nessuno sulla schiena. Onore a entrambi.'
   },
   en: {
+    level: 'Difficulty', easy: 'Easy', normal: 'Normal', hard: 'Hard',
     title: 'Swiss wrestling', tagline: 'Throw Kari flat on his back in the sawdust.', you: 'You',
     canvas: 'Two Swiss wrestlers holding each other by the shorts in a sawdust ring, in front of a chalet, a cow, a lake and the Alps',
     introTitle: 'Ready?',
@@ -195,13 +225,13 @@ function applyLanguage() {
 function newFight(now) {
   return {
     running: true, over: null, bal: 0, stamina: 100, startedAt: now, endedAt: 0,
-    phase: 'idle', phaseStart: now, phaseEnd: now + randomIdle(), windup: RULES.windupStart,
+    phase: 'idle', phaseStart: now, phaseEnd: now + randomIdle(), windup: rules.windupStart,
     side: 'high', feint: false, stuckUntil: 0, perfects: 0
   };
 }
 
 function randomIdle() {
-  return RULES.idleMin + Math.random() * (RULES.idleMax - RULES.idleMin);
+  return rules.idleMin + Math.random() * (rules.idleMax - rules.idleMin);
 }
 
 function pushBalance(amount) {
@@ -217,11 +247,11 @@ function startWindup(now) {
   S.phaseStart = now;
   S.phaseEnd = now + S.windup;
   S.side = Math.random() < 0.5 ? 'high' : 'low';
-  S.feint = (now - S.startedAt) / 1000 > RULES.feintsAfter && Math.random() < RULES.feintChance;
+  S.feint = (now - S.startedAt) / 1000 > rules.feintsAfter && Math.random() < rules.feintChance;
 }
 
 function feintPending(now) {
-  return S.feint && now < S.phaseStart + S.windup * RULES.feintSwitch;
+  return S.feint && now < S.phaseStart + S.windup * rules.feintSwitch;
 }
 
 // A feint shows one side, then switches to the other part-way through the wind-up.
@@ -237,12 +267,12 @@ function block(side, now) {
     return;
   }
   if (S.phase !== 'windup') {
-    S.stuckUntil = now + RULES.blockedTooEarly;
+    S.stuckUntil = now + rules.blockedTooEarly;
     popup(t('tooEarly'), '#ffffff', -1);
     return;
   }
   if (feintPending(now)) {
-    S.stuckUntil = now + RULES.fooled;
+    S.stuckUntil = now + rules.fooled;
     popup(t('fooled'), '#ffffff', -1);
     return;
   }
@@ -250,11 +280,11 @@ function block(side, now) {
     kariStrikes(now, t('wrongSide'));
     return;
   }
-  const perfect = S.phaseEnd - now <= S.windup * RULES.perfectShare;
+  const perfect = S.phaseEnd - now <= S.windup * rules.perfectShare;
   S.phase = 'dizzy';
   S.phaseStart = now;
-  S.phaseEnd = now + (perfect ? RULES.dizzyPerfect : RULES.dizzy);
-  S.windup = Math.max(RULES.windupMin, S.windup - RULES.windupStep);
+  S.phaseEnd = now + (perfect ? rules.dizzyPerfect : rules.dizzy);
+  S.windup = Math.max(rules.windupMin, S.windup - rules.windupStep);
   if (perfect) {
     S.perfects++;
     cheerUntil = now + 600;
@@ -263,12 +293,12 @@ function block(side, now) {
 }
 
 function attack(now) {
-  if (!S || !S.running || now < S.stuckUntil || S.stamina < RULES.attackCost) {
+  if (!S || !S.running || now < S.stuckUntil || S.stamina < rules.attackCost) {
     return;
   }
-  S.stamina -= RULES.attackCost;
+  S.stamina -= rules.attackCost;
   if (S.phase === 'dizzy') {
-    pushBalance(RULES.counterHit);
+    pushBalance(rules.counterHit);
     anim = {kind: 'hit', t0: now, dur: 320};
     dust(posX(1), 12);
     popup(t('hit'), '#ffd84d', 1);
@@ -276,14 +306,14 @@ function attack(now) {
   } else if (S.phase === 'windup') {
     kariStrikes(now, t('countered'));
   } else {
-    pushBalance(RULES.pokeHit);
+    pushBalance(rules.pokeHit);
     anim = {kind: 'poke', t0: now, dur: 220};
   }
   checkEnd(now);
 }
 
 function kariStrikes(now, text) {
-  pushBalance(-RULES.kariHit);
+  pushBalance(-rules.kariHit);
   anim = {kind: 'strike', t0: now, dur: 380};
   dust(posX(-1), 12);
   popup(text, '#ffffff', -1);
@@ -296,7 +326,7 @@ function update(now, dt) {
   if (!S || !S.running) {
     return;
   }
-  S.stamina = Math.min(100, S.stamina + RULES.staminaPerSecond * dt);
+  S.stamina = Math.min(100, S.stamina + rules.staminaPerSecond * dt);
   if (now >= S.phaseEnd) {
     if (S.phase === 'idle') {
       startWindup(now);
@@ -318,7 +348,7 @@ function checkEnd(now) {
   const elapsed = (now - S.startedAt) / 1000;
   if (Math.abs(S.bal) >= 100) {
     S.over = S.bal > 0 ? 'win' : 'loss';
-  } else if (elapsed >= RULES.fightSeconds) {
+  } else if (elapsed >= rules.fightSeconds) {
     S.over = 'draw';
   } else {
     return;
@@ -338,6 +368,7 @@ function showEnd() {
 }
 
 function start() {
+  rules = {...RULES, ...LEVELS[level]};
   S = newFight(performance.now());
   shownBal = 0;
   anim = null;
@@ -350,12 +381,12 @@ function renderHud(now) {
   const stamina = S ? S.stamina : 100;
   $('stamina').style.width = stamina + '%';
   const elapsed = S ? ((S.running ? now : S.endedAt) - S.startedAt) / 1000 : 0;
-  $('clock').textContent = Math.min(RULES.fightSeconds, Math.max(0, Math.ceil(RULES.fightSeconds - elapsed))) + ' s';
+  $('clock').textContent = Math.min(rules.fightSeconds, Math.max(0, Math.ceil(rules.fightSeconds - elapsed))) + ' s';
   $('mark').style.left = (50 + shownBal / 2) + '%';
   const running = !!(S && S.running);
   $('highButton').disabled = !running;
   $('lowButton').disabled = !running;
-  $('attackButton').disabled = !running || stamina < RULES.attackCost;
+  $('attackButton').disabled = !running || stamina < rules.attackCost;
 }
 
 function dust(x, count) {
@@ -1327,6 +1358,18 @@ $('language').addEventListener('change', () => {
     // Storage unavailable: the choice lasts until the page closes.
   }
   applyLanguage();
+});
+document.querySelectorAll('[data-level]').forEach(button => {
+  button.setAttribute('aria-pressed', String(button.dataset.level === level));
+  button.addEventListener('click', () => {
+    level = button.dataset.level;
+    try {
+      localStorage.setItem(LEVEL_KEY, level);
+    } catch {
+      // Storage unavailable: the choice lasts until the page closes.
+    }
+    document.querySelectorAll('[data-level]').forEach(other => other.setAttribute('aria-pressed', String(other === button)));
+  });
 });
 applyLanguage();
 requestAnimationFrame(frame);

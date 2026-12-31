@@ -27,6 +27,14 @@ A live fight: you are the wrestler on the left, Kari the one on the right. Each 
 - After 12 seconds, he sometimes fakes: he switches to the other throw part-way through. Blocking before it settles leaves you stuck.
 - Each block makes his next wind-up shorter. Attacks cost stamina, which comes back over time.
 
+Three levels, chosen on the start screen and remembered:
+
+| Level | Kari's wind-up | Fakes |
+|---|---|---|
+| Easy | 1.5 s, down to 0.95 s | after 30 s, rarely |
+| Normal | 0.9 s, down to 0.42 s | after 12 s |
+| Hard | 0.65 s, down to 0.3 s | after 5 s, often |
+
 Push the balance all the way to his side to throw him flat on his back. After 60 seconds without a throw, the fight is a draw (gestellt).
 
 Kurz, Brienzer and Übersprung are three of the main Schwingen throws (the federation's manuals). Schwingen has no names for blocks, so the buttons are named after the throw you counter.
