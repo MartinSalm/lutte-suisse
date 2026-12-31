@@ -14,16 +14,14 @@ docker build -t lutte-suisse . && docker run --rm -p 127.0.0.1:8003:8080 lutte-s
 
 ## The game
 
-You are the wrestler on the left, Kari the one on the right. Each exchange, Kari shows the move he is preparing. Pick the attack that beats it:
+A live fight: you are the wrestler on the left, Kari the one on the right. Two buttons:
 
-| Move | Beats |
-|---|---|
-| Kurz | Hüfter |
-| Hüfter | Brienzer |
-| Brienzer | Kurz |
-| Abwehr | Blocks most of an attack and gives back stamina |
+| Button | Keys | When |
+|---|---|---|
+| Abwehr (block) | ← or A | When Kari flashes red, he is about to attack. Block in time and he is dizzy for a second. Too early leaves you stuck for a moment |
+| Angriff (attack) | →, D or space | While he is dizzy, each attack pushes him hard. At other times it barely moves him, and during his wind-up it walks into his attack |
 
-Attacks cost stamina, and a tired wrestler hits less hard. Push the balance all the way to Kari's side to throw him. After 12 exchanges without a throw, the fight is a draw (gestellt). Buttons or keys 1 to 4, on a computer or a phone.
+Attacks cost stamina, which comes back over time. Each block makes Kari's next wind-up shorter. Push the balance all the way to his side to throw him flat on his back. After 60 seconds without a throw, the fight is a draw (gestellt).
 
 ## Architecture
 
