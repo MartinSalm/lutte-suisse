@@ -39,6 +39,10 @@ Push the balance all the way to his side to throw him flat on his back. After 60
 
 Kurz, Brienzer and Übersprung are three of the main Schwingen throws (the federation's manuals). Schwingen has no names for blocks, so the buttons are named after the throw you counter.
 
+Sound: an alphorn tune, cowbells and fight sounds, all made in the browser with the Web Audio API (no audio files). The speaker button mutes it; on a computer, a slider next to it sets the volume. Both are remembered.
+
+On a phone, pressing start hides the text, shows a closer view of the ring with bigger buttons, and asks for full screen (Android; iPhone Safari doesn't allow it for a page).
+
 ## Architecture
 
 One HTML page with its script, served by nginx: no backend, no database, no build step. The game runs in the player's browser, so the server only sends files: about 15 MiB of memory.

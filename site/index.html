@@ -14,6 +14,10 @@ main{max-width:1000px;margin:0 auto;padding:16px}
 header{display:flex;align-items:baseline;justify-content:space-between;gap:4px 16px;flex-wrap:wrap;margin-bottom:12px}
 h1{font:400 clamp(32px,6vw,48px)/1.05 'Archivo Black',Impact,sans-serif;margin:0}
 header p{margin:0;font-size:15px;flex:1}
+.sound{background:#fff;color:var(--red);width:44px;display:grid;place-items:center;padding:0}
+.volume{width:110px;accent-color:#fff;align-self:center}
+@media(pointer:coarse){.volume{display:none}}
+.sound[aria-pressed=true] .mute,.sound[aria-pressed=false] .waves{display:none}
 select{font:inherit;font-size:16px;border:0;border-radius:10px;padding:8px 10px;min-height:44px;background:#fff;color:var(--ink)}
 .hud{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px;align-items:center;margin-bottom:8px;font-weight:700;font-size:14px}
 .hud .r{text-align:end}
@@ -27,6 +31,10 @@ canvas{display:block;width:100%;aspect-ratio:16/9}
 .panel h2{font:400 clamp(26px,5vw,44px)/1.05 'Archivo Black',Impact,sans-serif;margin:0}
 .panel p{margin:0;max-width:34em}
 .panel button{justify-self:center;background:#fff;color:var(--red);font-weight:700;padding:10px 26px}
+.panel details{max-width:34em;justify-self:center;text-align:start}
+.panel summary{cursor:pointer;font-weight:700;text-align:center;text-decoration:underline}
+.panel details p{margin-top:8px}
+body.playing header p,body.playing footer,body.playing .ends{display:none}
 .levels{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;font-weight:700}
 .levels button{background:rgba(255,255,255,.18);color:#fff;padding:8px 16px;box-shadow:inset 0 0 0 2px #fff}
 .levels button[aria-pressed=true]{background:#fff;color:var(--red)}
@@ -42,7 +50,7 @@ button{font:inherit;cursor:pointer;border:0;border-radius:12px;min-height:44px;t
 .controls span{display:block;font-size:13px;line-height:1.35}
 button:focus-visible{outline:3px solid #ffd84d;outline-offset:2px}
 footer{margin-top:16px;font-size:13px;opacity:.85}
-@media(max-width:600px){.keys{display:none}header p{order:3;flex-basis:100%}.panel{position:static;background:var(--ink);gap:10px}.panel p{font-size:14px;line-height:1.45}}
+@media(max-width:600px){.controls .keys{display:none}header p{order:3;flex-basis:100%}body.playing main{padding:8px}body.playing h1{font-size:26px}body.playing .controls button{min-height:150px}.panel{position:static;background:var(--ink);gap:10px}.panel p{font-size:14px;line-height:1.45}}
 </style>
 </head>
 <body>
@@ -50,6 +58,8 @@ footer{margin-top:16px;font-size:13px;opacity:.85}
 <header>
 <h1 data-i18n="title">Lutte suisse</h1>
 <p data-i18n="tagline">Mets Kari sur le dos dans la sciure.</p>
+<button id="soundButton" class="sound" type="button"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="waves" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="mute" d="M16 9l6 6M22 9l-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+<input id="volume" class="volume" type="range" min="0" max="100" step="5">
 <select id="language" aria-label="Langue · Sprache · Lingua · Language">
 <option value="fr">Français</option>
 <option value="de">Deutsch</option>
@@ -67,6 +77,7 @@ footer{margin-top:16px;font-size:13px;opacity:.85}
 <div class="panel" id="panel">
 <h2 id="panelTitle"></h2>
 <p id="panelText"></p>
+<details id="rules"><summary data-i18n="rulesTitle"></summary><p data-i18n="introText"></p></details>
 <div class="levels" role="group" aria-labelledby="levelLabel">
 <span id="levelLabel" data-i18n="level"></span>
 <button type="button" data-level="easy" data-i18n="easy"></button>
@@ -103,6 +114,7 @@ const LEVELS = {
   normal: {},
   hard: {windupStart: 650, windupMin: 300, windupStep: 40, feintsAfter: 5, feintChance: 0.5, kariHit: 18, idleMin: 700, idleMax: 1400}
 };
+const THROW_LANDING = 0.72;
 const LEVEL_KEY = 'lutte-suisse-level';
 let level = 'normal';
 try {
@@ -121,10 +133,21 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let S = null;
 let shownBal = 0, anim = null, particles = [], popups = [], lastTime = 0;
 let background = null;
+let view = {x: 0, w: W, scale: 1};
+let shown = null, shakeUntil = 0, shakePower = 0;
+
+function shake(now, power) {
+  if (!reduced) {
+    shakeUntil = now + 220;
+    shakePower = power;
+  }
+}
 
 // ---------- languages ----------
 const TEXTS = {
   fr: {
+    introShort: 'Contre ses prises au bon moment, puis mets-le sur le dos.', rulesTitle: 'Règles',
+    sound: 'Son', volume: 'Volume',
     level: 'Difficulté', easy: 'Facile', normal: 'Normal', hard: 'Difficile',
     title: 'Lutte suisse', tagline: 'Mets Kari sur le dos dans la sciure.', you: 'Toi',
     canvas: 'Deux lutteurs se tiennent par la culotte dans un rond de sciure, devant un chalet, une vache, un lac et les Alpes',
@@ -139,6 +162,8 @@ const TEXTS = {
     drawTitle: 'Passe nulle', drawText: '60 secondes et personne sur le dos. Honneur aux deux.'
   },
   de: {
+    introShort: 'Wehr seine Schwünge im richtigen Moment ab, dann leg ihn auf den Rücken.', rulesTitle: 'Regeln',
+    sound: 'Ton', volume: 'Lautstärke',
     level: 'Schwierigkeit', easy: 'Leicht', normal: 'Mittel', hard: 'Schwer',
     title: 'Schwingen', tagline: 'Leg Kari flach auf den Rücken ins Sägemehl.', you: 'Du',
     canvas: 'Zwei Schwinger halten sich an der Zwilchhose im Sägemehlring, vor einem Chalet, einer Kuh, einem See und den Alpen',
@@ -153,6 +178,8 @@ const TEXTS = {
     drawTitle: 'Gestellt', drawText: '60 Sekunden und keiner auf dem Rücken. Ehre beiden.'
   },
   it: {
+    introShort: 'Para le sue prese al momento giusto, poi mettilo sulla schiena.', rulesTitle: 'Regole',
+    sound: 'Audio', volume: 'Volume',
     level: 'Difficoltà', easy: 'Facile', normal: 'Normale', hard: 'Difficile',
     title: 'Lotta svizzera', tagline: 'Metti Kari sulla schiena nella segatura.', you: 'Tu',
     canvas: 'Due lottatori si tengono per i pantaloni di lotta in un cerchio di segatura, davanti a uno chalet, una mucca, un lago e le Alpi',
@@ -167,6 +194,8 @@ const TEXTS = {
     drawTitle: 'Pari', drawText: '60 secondi e nessuno sulla schiena. Onore a entrambi.'
   },
   en: {
+    introShort: 'Counter his throws at the right moment, then put him on his back.', rulesTitle: 'Rules',
+    sound: 'Sound', volume: 'Volume',
     level: 'Difficulty', easy: 'Easy', normal: 'Normal', hard: 'Hard',
     title: 'Swiss wrestling', tagline: 'Throw Kari flat on his back in the sawdust.', you: 'You',
     canvas: 'Two Swiss wrestlers holding each other by the shorts in a sawdust ring, in front of a chalet, a cow, a lake and the Alps',
@@ -200,10 +229,12 @@ function t(key, values = {}) {
 function renderPanel() {
   if (!S || !S.over) {
     $('panelTitle').textContent = t('introTitle');
-    $('panelText').textContent = t('introText');
+    $('panelText').textContent = t('introShort');
+    $('rules').hidden = false;
     $('startButton').textContent = t('start');
     return;
   }
+  $('rules').hidden = true;
   const seconds = Math.round((S.endedAt - S.startedAt) / 1000);
   $('panelTitle').textContent = t(S.over + 'Title');
   $('panelText').textContent = t(S.over + 'Text', {seconds, perfects: S.perfects});
@@ -217,8 +248,236 @@ function applyLanguage() {
     element.textContent = t(element.dataset.i18n);
   });
   cv.setAttribute('aria-label', t('canvas'));
+  renderSoundButton();
   $('language').value = language;
   renderPanel();
+}
+
+// ---------- sound ----------
+// Everything is made in the browser, no audio file: an alphorn plays only the natural notes of its tube (the harmonics
+// of one low note) with a mountain echo, and cowbells ring now and then.
+const SOUND_KEY = 'lutte-suisse-sound';
+const VOLUME_KEY = 'lutte-suisse-volume';
+const ALPHORN_ROOT = 87.31;
+// Bells on notes of the tune's key (F major): C5, F5, G5, A5.
+const BELL_NOTES = [523.25, 698.46, 783.99, 880];
+const BEAT = 0.42;
+const TUNE = [
+  [4, 1], [5, 1], [6, 2], [8, 3], [6, 1], [5, 1], [6, 1], [4, 4], [0, 2],
+  [6, 1], [8, 1], [9, 2], [10, 3], [9, 1], [8, 1], [6, 1], [8, 4], [0, 2],
+  [8, 1], [10, 1], [12, 2], [10, 1], [8, 1], [9, 2], [6, 2], [8, 6], [0, 4]
+];
+let soundOn = true;
+let volume = 0.5;
+try {
+  soundOn = localStorage.getItem(SOUND_KEY) !== 'off';
+  volume = Number(localStorage.getItem(VOLUME_KEY) ?? 0.5);
+} catch {
+  // Storage unavailable: sound on until the visitor turns it off.
+}
+let audio = null;
+
+function ensureAudio() {
+  if (audio) {
+    return audio;
+  }
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextClass) {
+    return null;
+  }
+  const context = new AudioContextClass();
+  const master = context.createGain();
+  master.gain.value = soundOn ? volume : 0;
+  master.connect(context.destination);
+  const echo = context.createDelay(1);
+  echo.delayTime.value = 0.32;
+  const feedback = context.createGain();
+  feedback.gain.value = 0.38;
+  const echoLevel = context.createGain();
+  echoLevel.gain.value = 0.35;
+  echo.connect(feedback);
+  feedback.connect(echo);
+  echo.connect(echoLevel);
+  echoLevel.connect(master);
+  audio = {context, master, echo, nextBeat: 0, beat: 0};
+  setInterval(scheduleMusic, 120);
+  return audio;
+}
+
+function alphorn(harmonic, time, length) {
+  const {context, master, echo} = audio;
+  const frequency = ALPHORN_ROOT * harmonic;
+  const tone = context.createOscillator();
+  tone.type = 'sawtooth';
+  tone.frequency.value = frequency;
+  const vibrato = context.createOscillator();
+  vibrato.frequency.value = 5;
+  const vibratoDepth = context.createGain();
+  vibratoDepth.gain.value = frequency * 0.006;
+  vibrato.connect(vibratoDepth);
+  vibratoDepth.connect(tone.frequency);
+  const filter = context.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(frequency * 1.5, time);
+  filter.frequency.linearRampToValueAtTime(frequency * 4, time + 0.12);
+  filter.frequency.linearRampToValueAtTime(frequency * 2.5, time + length);
+  const envelope = context.createGain();
+  envelope.gain.setValueAtTime(0, time);
+  envelope.gain.linearRampToValueAtTime(0.14, time + 0.09);
+  envelope.gain.setValueAtTime(0.11, time + length - 0.12);
+  envelope.gain.linearRampToValueAtTime(0, time + length);
+  tone.connect(filter);
+  filter.connect(envelope);
+  envelope.connect(master);
+  envelope.connect(echo);
+  tone.start(time);
+  vibrato.start(time);
+  tone.stop(time + length + 0.05);
+  vibrato.stop(time + length + 0.05);
+}
+
+function cowbell(time, pitch, volume) {
+  const {context, master, echo} = audio;
+  const out = context.createGain();
+  out.gain.setValueAtTime(volume, time);
+  out.gain.exponentialRampToValueAtTime(0.001, time + 1.4);
+  out.connect(master);
+  out.connect(echo);
+  [[1, 0.6], [1.51, 0.35], [2.38, 0.25], [3.9, 0.12]].forEach(([ratio, level], i) => {
+    const partial = context.createOscillator();
+    partial.type = i === 0 ? 'triangle' : 'sine';
+    partial.frequency.value = pitch * ratio;
+    const gain = context.createGain();
+    gain.gain.value = level;
+    partial.connect(gain);
+    gain.connect(out);
+    partial.start(time);
+    partial.stop(time + 1.5);
+  });
+}
+
+function scheduleMusic() {
+  if (!soundOn) {
+    return;
+  }
+  const {context} = audio;
+  if (audio.nextBeat < context.currentTime) {
+    audio.nextBeat = context.currentTime + 0.1;
+  }
+  while (audio.nextBeat < context.currentTime + 0.6) {
+    const [harmonic, beats] = TUNE[audio.beat % TUNE.length];
+    if (harmonic) {
+      alphorn(harmonic, audio.nextBeat, beats * BEAT);
+    }
+    if (Math.random() < 0.25) {
+      cowbell(audio.nextBeat + Math.random() * BEAT, BELL_NOTES[Math.floor(Math.random() * BELL_NOTES.length)], 0.05);
+    }
+    audio.nextBeat += beats * BEAT;
+    audio.beat++;
+  }
+}
+
+function noiseBurst(time, length, frequency, volume, type, attack) {
+  const {context, master} = audio;
+  const buffer = context.createBuffer(1, Math.ceil(context.sampleRate * length), context.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) {
+    data[i] = Math.random() * 2 - 1;
+  }
+  const source = context.createBufferSource();
+  source.buffer = buffer;
+  const filter = context.createBiquadFilter();
+  filter.type = type;
+  filter.frequency.value = frequency;
+  const envelope = context.createGain();
+  envelope.gain.setValueAtTime(attack ? 0.001 : volume, time);
+  if (attack) {
+    envelope.gain.exponentialRampToValueAtTime(volume, time + attack);
+  }
+  envelope.gain.exponentialRampToValueAtTime(0.001, time + length);
+  source.connect(filter);
+  filter.connect(envelope);
+  envelope.connect(master);
+  source.start(time);
+}
+
+function thump(time, volume) {
+  const {context, master} = audio;
+  const tone = context.createOscillator();
+  tone.frequency.setValueAtTime(110, time);
+  tone.frequency.exponentialRampToValueAtTime(40, time + 0.25);
+  const envelope = context.createGain();
+  envelope.gain.setValueAtTime(volume, time);
+  envelope.gain.exponentialRampToValueAtTime(0.001, time + 0.3);
+  tone.connect(envelope);
+  envelope.connect(master);
+  tone.start(time);
+  tone.stop(time + 0.32);
+  noiseBurst(time, 0.2, 400, volume * 0.6, 'lowpass', 0);
+}
+
+const SOUNDS = {
+  tell: time => cowbell(time, 1046.5, 0.12),
+  block: time => noiseBurst(time, 0.09, 2500, 0.3, 'bandpass', 0),
+  hit: time => thump(time, 0.5),
+  strike: time => thump(time, 0.7),
+  cheer: time => noiseBurst(time, 1.3, 1100, 0.18, 'bandpass', 0.25),
+  slam: time => {
+    thump(time, 1);
+    noiseBurst(time, 0.7, 300, 0.8, 'lowpass', 0);
+    noiseBurst(time + 0.1, 2.6, 1100, 0.3, 'bandpass', 0.4);
+    cowbell(time + 0.25, 698.46, 0.25);
+  }
+};
+
+function sound(name) {
+  if (!soundOn || !audio) {
+    return;
+  }
+  SOUNDS[name](audio.context.currentTime);
+}
+
+function renderSoundButton() {
+  $('soundButton').setAttribute('aria-pressed', String(soundOn));
+  $('soundButton').setAttribute('aria-label', t('sound'));
+  $('soundButton').title = t('sound');
+  $('volume').value = String(Math.round(volume * 100));
+  $('volume').setAttribute('aria-label', t('volume'));
+  $('volume').title = t('volume');
+}
+
+function toggleSound() {
+  soundOn = !soundOn;
+  if (soundOn && volume === 0) {
+    volume = 0.5;
+  }
+  try {
+    localStorage.setItem(SOUND_KEY, soundOn ? 'on' : 'off');
+  } catch {
+    // Storage unavailable: the choice lasts until the page closes.
+  }
+  applyVolume();
+}
+
+function applyVolume() {
+  const ready = ensureAudio();
+  if (ready) {
+    ready.context.resume();
+    ready.master.gain.setTargetAtTime(soundOn ? volume : 0, ready.context.currentTime, 0.05);
+  }
+  renderSoundButton();
+}
+
+function changeVolume(event) {
+  volume = Number(event.target.value) / 100;
+  soundOn = volume > 0;
+  try {
+    localStorage.setItem(VOLUME_KEY, String(volume));
+    localStorage.setItem(SOUND_KEY, soundOn ? 'on' : 'off');
+  } catch {
+    // Storage unavailable: the choice lasts until the page closes.
+  }
+  applyVolume();
 }
 
 // ---------- the fight ----------
@@ -248,6 +507,7 @@ function startWindup(now) {
   S.phaseEnd = now + S.windup;
   S.side = Math.random() < 0.5 ? 'high' : 'low';
   S.feint = (now - S.startedAt) / 1000 > rules.feintsAfter && Math.random() < rules.feintChance;
+  sound('tell');
 }
 
 function feintPending(now) {
@@ -290,6 +550,7 @@ function block(side, now) {
     cheerUntil = now + 600;
   }
   popup(t(perfect ? 'perfect' : 'blocked'), '#ffd84d', 1);
+  sound('block');
 }
 
 function attack(now) {
@@ -299,10 +560,13 @@ function attack(now) {
   S.stamina -= rules.attackCost;
   if (S.phase === 'dizzy') {
     pushBalance(rules.counterHit);
-    anim = {kind: 'hit', t0: now, dur: 320};
+    anim = {kind: 'hit', t0: now, dur: 420};
+    shake(now, 5);
     dust(posX(1), 12);
     popup(t('hit'), '#ffd84d', 1);
     cheerUntil = now + 700;
+    sound('hit');
+    sound('cheer');
   } else if (S.phase === 'windup') {
     kariStrikes(now, t('countered'));
   } else {
@@ -314,7 +578,9 @@ function attack(now) {
 
 function kariStrikes(now, text) {
   pushBalance(-rules.kariHit);
-  anim = {kind: 'strike', t0: now, dur: 380};
+  sound('strike');
+  anim = {kind: 'strike', t0: now, dur: 420, side: S.phase === 'windup' ? attackSide(now) : 'high'};
+  shake(now, 7);
   dust(posX(-1), 12);
   popup(text, '#ffffff', -1);
   S.phase = 'idle';
@@ -356,25 +622,38 @@ function checkEnd(now) {
   S.running = false;
   S.endedAt = now;
   if (S.over !== 'draw') {
-    anim = {kind: 'throw', t0: now, dur: reduced ? 1 : 1100};
+    anim = {kind: 'throw', t0: now, dur: reduced ? 1 : 2200, landed: false};
     dust(S.over === 'win' ? posX(1) + 70 : posX(-1) - 70, 30);
   }
-  setTimeout(showEnd, reduced ? 0 : 1300);
+  setTimeout(showEnd, reduced ? 0 : 2800);
 }
 
 function showEnd() {
+  document.body.classList.remove('playing');
   renderPanel();
   $('panel').hidden = false;
 }
 
 function start() {
+  const ready = ensureAudio();
+  if (ready) {
+    ready.context.resume();
+  }
   rules = {...RULES, ...LEVELS[level]};
   S = newFight(performance.now());
   shownBal = 0;
   anim = null;
   particles = [];
   popups = [];
+  shown = null;
   $('panel').hidden = true;
+  document.body.classList.add('playing');
+  if (matchMedia('(pointer: coarse)').matches && document.fullscreenEnabled && !document.fullscreenElement) {
+    document.documentElement.requestFullscreen().catch(() => {
+      // Refused (iPhone, or no permission): the play mode without text is enough.
+    });
+  }
+  window.scrollTo(0, 0);
 }
 
 function renderHud(now) {
@@ -512,9 +791,9 @@ function farScene(g) {
 
 function buildBackground() {
   const canvas = document.createElement('canvas');
-  canvas.width = cv.width;
+  canvas.width = Math.round(W * view.scale);
   canvas.height = cv.height;
-  const g = canvas.getContext('2d'), scale = cv.width / W;
+  const g = canvas.getContext('2d'), scale = view.scale;
   g.setTransform(scale, 0, 0, scale, 0, 0);
 
   const sky = g.createLinearGradient(0, 0, 0, 300);
@@ -1017,6 +1296,40 @@ function segment(points, width, color) {
   ctx.stroke();
 }
 
+// A limb that narrows between joints, with a soft highlight along one side so it looks round.
+function limb(points, widths, color) {
+  taper(points, widths, color, 0);
+  taper(points, widths.map(width => width * 0.38), 'rgba(255,255,255,.16)', 0.3);
+}
+
+function taper(points, widths, color, offset) {
+  // One path for the whole limb, every piece wound the same way, so overlaps don't show.
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  for (let i = 1; i < points.length; i++) {
+    const [ax, ay] = points[i - 1], [bx, by] = points[i];
+    const length = Math.max(0.01, Math.hypot(bx - ax, by - ay));
+    const nx = -(by - ay) / length, ny = (bx - ax) / length;
+    const ra = widths[i - 1] / 2, rb = widths[i] / 2;
+    const [cx, cy] = [ax + nx * ra * offset * 2, ay + ny * ra * offset * 2];
+    const [dx, dy] = [bx + nx * rb * offset * 2, by + ny * rb * offset * 2];
+    ctx.moveTo(cx + nx * ra, cy + ny * ra);
+    ctx.lineTo(dx + nx * rb, dy + ny * rb);
+    ctx.lineTo(dx - nx * rb, dy - ny * rb);
+    ctx.lineTo(cx - nx * ra, cy - ny * ra);
+    ctx.closePath();
+    ctx.moveTo(cx + ra, cy);
+    ctx.arc(cx, cy, ra, 0, Math.PI * 2, true);
+    ctx.moveTo(dx + rb, dy);
+    ctx.arc(dx, dy, rb, 0, Math.PI * 2, true);
+  }
+  ctx.fill();
+}
+
+function toward(from, to, share) {
+  return [from[0] + (to[0] - from[0]) * share, from[1] + (to[1] - from[1]) * share];
+}
+
 function dot(px, py, r, color) {
   ctx.fillStyle = color;
   ctx.beginPath();
@@ -1028,7 +1341,7 @@ function wrestler(x, dir, look, pose) {
   ctx.save();
   ctx.translate(x, GROUND - pose.lift + pose.sink);
   ctx.scale(dir, 1);
-  ctx.rotate(-pose.fall * Math.PI / 2);
+  ctx.rotate(-pose.fall * Math.PI / 2 - pose.tilt);
   if (pose.flash) {
     ctx.shadowColor = `rgba(255,30,30,${pose.flash})`;
     ctx.shadowBlur = 24;
@@ -1038,13 +1351,10 @@ function wrestler(x, dir, look, pose) {
   const backKnee = [mix(-30, -20), mix(-44, floor - 8)], backFoot = [mix(-38, -64), mix(-9, floor - 9)];
   const frontKnee = [mix(28 + s * 0.5 + kick * 10, 40), mix(-46 - kick * 18, floor - 46)];
   const frontFoot = [mix(32 + s + kick * 26, 36), mix(-9 - kick * 20, floor - 9)];
-  segment([[-8, -84], backKnee, backFoot], 17, look.pantsShade);
-  segment([[8, -84], frontKnee, frontFoot], 17, look.pants);
-  ctx.fillStyle = '#2a1d14';
-  ctx.beginPath();
-  ctx.roundRect(backFoot[0] - 12, backFoot[1] - 2, 26, 11, 5);
-  ctx.roundRect(frontFoot[0] - 8, frontFoot[1] - 2, 26, 11, 5);
-  ctx.fill();
+  limb([[-8, -84], backKnee, toward(backKnee, backFoot, 0.3), backFoot], [21, 16, 16, 12], look.pantsShade);
+  limb([[8, -84], frontKnee, toward(frontKnee, frontFoot, 0.3), frontFoot], [21, 16, 16, 12], look.pants);
+  shoe(backFoot);
+  shoe(frontFoot);
   segment([[-6, -90], [-19, -64]], 25, JUTE_DARK);
   segment([[6, -90], [19 + s * 0.2, -64]], 25, JUTE);
   segment([[-30, -60], [-9, -66]], 5, JUTE_DARK);
@@ -1064,39 +1374,82 @@ function wrestler(x, dir, look, pose) {
   shirt.addColorStop(1, look.shirt);
   ctx.fillStyle = shirt;
   ctx.beginPath();
-  ctx.moveTo(-18, 4);
-  ctx.lineTo(-22, -54);
-  ctx.quadraticCurveTo(-22, -74, 0, -74);
-  ctx.quadraticCurveTo(24, -74, 23, -54);
-  ctx.lineTo(18, 4);
+  ctx.moveTo(-21, 4);
+  ctx.lineTo(-27, -54);
+  ctx.quadraticCurveTo(-27, -76, 0, -76);
+  ctx.quadraticCurveTo(29, -76, 28, -54);
+  ctx.lineTo(21, 4);
   ctx.closePath();
   ctx.fill();
   ctx.shadowBlur = 0;
   if (look.pattern) {
     for (let row = 0; row < 4; row++) {
       for (let col = 0; col < 3; col++) {
-        dot(-11 + col * 11, -60 + row * 15, 2.3, look.pattern);
+        edelweiss(-13 + col * 13 + (row % 2) * 6, -62 + row * 15);
       }
     }
   }
+  // Thick neck sloping into the shoulders, then a lit head with jaw, ear, nose and mouth.
   ctx.fillStyle = look.skin;
-  ctx.fillRect(3, -84, 11, 12);
-  dot(10, -92, 15, look.skin);
-  dot(3, -92, 4, look.skinShade);
-  dot(24, -90, 3.5, look.skin);
-  ctx.fillStyle = look.hair;
   ctx.beginPath();
-  ctx.arc(9, -95, 15.5, Math.PI * 1.02, Math.PI * 1.98);
+  ctx.moveTo(-12, -70);
+  ctx.quadraticCurveTo(-2, -76, 1, -86);
+  ctx.lineTo(16, -86);
+  ctx.quadraticCurveTo(18, -76, 24, -70);
   ctx.closePath();
   ctx.fill();
-  segment([[14, -97], [21, -96]], 2, look.hair);
+  const face = ctx.createRadialGradient(15, -99, 3, 10, -92, 18);
+  face.addColorStop(0, look.skin);
+  face.addColorStop(0.7, look.skin);
+  face.addColorStop(1, look.skinShade);
+  ctx.fillStyle = face;
+  ctx.beginPath();
+  ctx.ellipse(10, -92, 15.5, 15, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(17, -84.5, 8, 6, 0.3, 0, Math.PI * 2);
+  ctx.fill();
+  dot(24.5, -90, 3.6, look.skin);
+  dot(24, -88.5, 1.4, 'rgba(0,0,0,.15)');
+  segment([[19, -82.5], [23, -83.5]], 1.4, 'rgba(90,40,30,.55)');
+  // Short hair: over the top and the back down to the nape, with an uneven fringe at the front.
+  ctx.fillStyle = look.hair;
+  ctx.beginPath();
+  ctx.moveTo(22, -100);
+  ctx.quadraticCurveTo(22, -109, 11, -108.5);
+  ctx.quadraticCurveTo(-3, -108, -5.5, -95);
+  ctx.quadraticCurveTo(-6, -88, -2, -84);
+  ctx.lineTo(1, -86);
+  ctx.quadraticCurveTo(0, -93, 6, -96);
+  ctx.lineTo(9, -99);
+  ctx.lineTo(13, -98.5);
+  ctx.lineTo(15, -101);
+  ctx.lineTo(18, -99.5);
+  ctx.lineTo(20, -102);
+  ctx.closePath();
+  ctx.fill();
+  segment([[3, -104], [13, -106.5]], 2, 'rgba(255,255,255,.14)');
+  ctx.beginPath();
+  ctx.fillStyle = look.skin;
+  ctx.ellipse(3, -91.5, 3.4, 4.6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  dot(3.3, -91.5, 1.7, look.skinShade);
+  segment([[14, -97.5], [21, -96.5]], 2.2, look.hair);
   dot(18, -92, 1.6, '#1c1410');
   ctx.restore();
   ctx.restore();
 }
 
+function edelweiss(x, y) {
+  for (let i = 0; i < 5; i++) {
+    const a = i * Math.PI * 0.4;
+    dot(x + Math.cos(a) * 2.6, y + Math.sin(a) * 2.6, 1.8, '#ffffff');
+  }
+  dot(x, y, 1.3, '#f2c94c');
+}
+
 function frames(x, dir, pose) {
-  const base = new DOMMatrix().translate(x, GROUND - pose.lift + pose.sink).scale(dir, 1).rotate(-pose.fall * 90);
+  const base = new DOMMatrix().translate(x, GROUND - pose.lift + pose.sink).scale(dir, 1).rotate(-pose.fall * 90 - pose.tilt * 180 / Math.PI);
   return {base, torso: base.translate(0, -100).rotate(pose.bend * 180 / Math.PI)};
 }
 
@@ -1117,9 +1470,48 @@ function arm(shoulder, hand, elbowUp, upperColor, lowerColor) {
     shoulder[1] + bone * (ux * Math.sin(sign * angle) + uy * Math.cos(sign * angle))
   ]);
   const elbow = (elbows[0][1] < elbows[1][1]) === elbowUp ? elbows[0] : elbows[1];
-  segment([shoulder, elbow], 12, upperColor);
-  segment([elbow, hand], 10, lowerColor);
-  dot(hand[0], hand[1], 6.5, lowerColor);
+  limb([shoulder, toward(shoulder, elbow, 0.45), elbow], [17, 18, 13], upperColor);
+  limb([elbow, toward(elbow, hand, 0.3), hand], [12, 14, 9], lowerColor);
+  fist(hand, Math.atan2(hand[1] - elbow[1], hand[0] - elbow[0]), lowerColor);
+}
+
+// A closed hand along the forearm: back of the hand, four knuckles and the thumb underneath.
+function fist([hx, hy], angle, color) {
+  ctx.save();
+  ctx.translate(hx, hy);
+  ctx.rotate(angle);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.roundRect(-5, -6.5, 13, 13, 5);
+  ctx.fill();
+  [-4.6, -1.6, 1.4, 4.4].forEach(y => dot(8.5, y, 2.5, color));
+  [-3.1, -0.1, 2.9].forEach(y => segment([[6.5, y], [10.5, y]], 0.9, 'rgba(0,0,0,.18)'));
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.ellipse(3, 6.2, 5.2, 2.7, 0.25, 0, Math.PI * 2);
+  ctx.fill();
+  segment([[-1, 4.4], [6, 5]], 0.9, 'rgba(0,0,0,.15)');
+  ctx.restore();
+}
+
+// A wrestling shoe facing forward: heel, ankle, instep, rounded toe and a lighter sole.
+function shoe([fx, fy]) {
+  const sole = fy + 9;
+  ctx.fillStyle = '#2a1d14';
+  ctx.beginPath();
+  ctx.moveTo(fx - 11, sole);
+  ctx.lineTo(fx - 12, fy - 1);
+  ctx.quadraticCurveTo(fx - 11, fy - 5.5, fx - 5, fy - 5.5);
+  ctx.lineTo(fx + 4, fy - 4);
+  ctx.quadraticCurveTo(fx + 8, fy, fx + 15, fy + 1);
+  ctx.quadraticCurveTo(fx + 21, fy + 3, fx + 20, sole);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#6b5442';
+  ctx.beginPath();
+  ctx.roundRect(fx - 11.5, sole - 2.5, 32, 2.5, 1.2);
+  ctx.fill();
+  segment([[fx - 2, fy - 2.5], [fx + 9, fy - 0.5]], 1.3, 'rgba(255,255,255,.2)');
 }
 
 // Schwingen grip: one hand on the belt of the opponent's shorts, over his back; the other on the rolled cuff of his leg.
@@ -1128,7 +1520,7 @@ function arms(own, other, dir, look, pose, which) {
   let hand;
   if (pose.cheer) {
     hand = at(own.torso, which === 'near' ? 30 : -16, -150);
-  } else if (pose.fall > 0.3) {
+  } else if (pose.fall > 0.95) {
     hand = at(own.torso, which === 'near' ? 40 : -30, -120);
   } else {
     hand = which === 'near' ? at(other.base, -8, -104) : at(other.base, 24, -70);
@@ -1142,39 +1534,64 @@ function headPosition(x, dir, pose) {
   return {x: x + dir * (10 * Math.cos(b) + 92 * Math.sin(b)), y: GROUND - pose.lift - 100 - (92 * Math.cos(b) - 10 * Math.sin(b))};
 }
 
+// Value at progress, eased between [time, value] points.
+function keyframes(progress, points) {
+  for (let i = 1; i < points.length; i++) {
+    const [endTime, endValue] = points[i], [startTime, startValue] = points[i - 1];
+    if (progress <= endTime) {
+      const local = (progress - startTime) / (endTime - startTime);
+      return startValue + (endValue - startValue) * local * local * (3 - 2 * local);
+    }
+  }
+  return points[points.length - 1][1];
+}
+
 function poses(now) {
   const breath = reduced ? 0 : Math.sin(now / 900) * 0.03;
-  const you = {bend: 0.78 + breath, lift: 0, fall: 0, step: reduced ? 0 : Math.sin(now / 420) * 2, kick: 0, cheer: false, flash: 0, kneel: 0, sink: 0, shift: 0};
-  const kari = {bend: 0.78 - breath, lift: 0, fall: 0, step: reduced ? 0 : Math.sin(now / 470 + 1) * 2, kick: 0, cheer: false, flash: 0, kneel: 0, sink: 0, shift: 0};
+  const you = {bend: 0.78 + breath, lift: 0, fall: 0, step: reduced ? 0 : Math.sin(now / 420) * 2, kick: 0, cheer: false, flash: 0, kneel: 0, sink: 0, shift: 0, tilt: 0};
+  const kari = {bend: 0.78 - breath, lift: 0, fall: 0, step: reduced ? 0 : Math.sin(now / 470 + 1) * 2, kick: 0, cheer: false, flash: 0, kneel: 0, sink: 0, shift: 0, tilt: 0};
   if (!S) {
     return {you, kari};
   }
   if (S.running && S.phase === 'windup') {
     const k = Math.min(1, (now - S.phaseStart) / S.windup);
+    // Kurz: he pulls you up and toward him by the belt. Brienzer: his leg goes inside yours and tips you back.
     if (attackSide(now) === 'high') {
       kari.bend -= 0.22 * k;
-      you.lift = 6 * k;
+      you.lift = 10 * k;
+      you.tilt = -0.1 * k;
       you.bend -= 0.08 * k;
     } else {
       kari.bend += 0.12 * k;
       kari.kick = k;
+      you.tilt = 0.08 * k;
     }
     kari.flash = 0.6 + 0.4 * Math.sin(now / 40);
   }
   if (S.running && S.phase === 'dizzy') {
     kari.bend = 0.45;
+    kari.tilt = reduced ? 0 : Math.sin(now / 150) * 0.06;
   }
   if (anim && anim.kind !== 'throw') {
     const pulse = Math.sin(Math.PI * Math.min(1, (now - anim.t0) / anim.dur));
-    if (anim.kind === 'strike') {
-      kari.bend -= 0.25 * pulse;
+    if (anim.kind === 'strike' && anim.side === 'high') {
+      kari.bend -= 0.3 * pulse;
       kari.step = 8 * pulse;
-      you.lift = 24 * pulse;
-      you.bend -= 0.2 * pulse;
-    } else if (anim.kind === 'hit') {
+      you.lift = 34 * pulse;
+      you.tilt = -0.18 * pulse;
       you.bend -= 0.25 * pulse;
-      you.step = 8 * pulse;
-      kari.lift = 26 * pulse;
+    } else if (anim.kind === 'strike') {
+      kari.kick = pulse;
+      kari.bend += 0.15 * pulse;
+      you.tilt = 0.25 * pulse;
+      you.lift = 6 * pulse;
+    } else if (anim.kind === 'hit') {
+      // Übersprung: you jump across and swing him by the shorts.
+      you.lift = 16 * pulse;
+      you.step = 16 * pulse;
+      you.bend -= 0.2 * pulse;
+      kari.lift = 22 * pulse;
+      kari.tilt = 0.22 * pulse;
       kari.bend -= 0.2 * pulse;
     } else {
       you.bend += 0.08 * pulse;
@@ -1184,21 +1601,40 @@ function poses(now) {
     you.bend = 0.2;
     kari.bend = 0.2;
   } else if (S.over) {
-    const thrown = anim && anim.kind === 'throw' ? Math.min(1, (now - anim.t0) / anim.dur) : 1;
+    const progress = anim && anim.kind === 'throw' ? Math.min(1, (now - anim.t0) / anim.dur) : 1;
     const [winner, loser] = S.over === 'win' ? [you, kari] : [kari, you];
-    // The winner keeps both grips and follows him down, kneeling over his chest in the middle of the ring.
     const throwSide = S.over === 'win' ? 1 : -1;
     const [winnerBase, loserBase] = S.over === 'win' ? [posX(-1), posX(1)] : [posX(1), posX(-1)];
-    loser.fall = thrown;
-    loser.bend = 0.78 * (1 - thrown);
-    loser.lift = Math.sin(Math.PI * thrown) * 60 + 20 * thrown;
-    loser.shift = (W / 2 - throwSide * 80 - loserBase) * thrown;
-    winner.bend = 0.78 + 0.5 * thrown;
-    winner.kneel = thrown;
-    winner.sink = 38 * thrown;
-    winner.shift = (W / 2 - throwSide * 10 - winnerBase) * thrown;
+    const winnerTarget = W / 2 - throwSide * 10 - winnerBase, loserTarget = W / 2 - throwSide * 80 - loserBase;
+    // Load: the winner drops his hips under him. Lift: he straightens and takes him off his feet.
+    // Swing: over the hip to the ground. Then the bounce, and the winner pins him down.
+    winner.bend = keyframes(progress, [[0, 0.78], [0.18, 1.05], [0.42, 0.3], [0.7, 1.15], [1, 1.25]]);
+    winner.sink = keyframes(progress, [[0, 0], [0.18, 24], [0.42, 0], [0.7, 38], [1, 38]]);
+    winner.kneel = keyframes(progress, [[0, 0], [0.18, 0.4], [0.42, 0], [0.7, 1], [1, 1]]);
+    winner.tilt = keyframes(progress, [[0, 0], [0.18, -0.05], [0.42, 0.2], [0.7, -0.05], [1, 0]]);
+    winner.shift = winnerTarget * keyframes(progress, [[0, 0], [0.18, 0.35], [0.42, 0.45], [0.72, 1], [1, 1]]);
+    loser.fall = keyframes(progress, [[0, 0], [0.18, 0.04], [0.42, 0.45], [THROW_LANDING, 1], [1, 1]]);
+    loser.bend = keyframes(progress, [[0, 0.78], [0.18, 0.95], [0.42, 0.25], [THROW_LANDING, 0], [1, 0]]);
+    loser.lift = keyframes(progress, [[0, 0], [0.18, 10], [0.42, 78], [0.55, 72], [THROW_LANDING, 20], [0.8, 32], [0.86, 20], [1, 20]]);
+    loser.shift = keyframes(progress, [[0, 0], [0.18, -throwSide * 18], [0.42, loserTarget * 0.6], [THROW_LANDING, loserTarget], [1, loserTarget]]);
+    const airborne = progress > 0.18 && progress < THROW_LANDING;
+    loser.kick = airborne && !reduced ? 0.6 + 0.4 * Math.sin(now / 55) : 0;
   }
   return {you, kari};
+}
+
+// Poses move toward their target a little each frame, so the wrestlers flow instead of jumping.
+function smooth(target) {
+  if (!shown || reduced) {
+    shown = structuredClone(target);
+    return shown;
+  }
+  for (const who of ['you', 'kari']) {
+    for (const [key, value] of Object.entries(target[who])) {
+      shown[who][key] = typeof value === 'number' ? shown[who][key] + (value - shown[who][key]) * 0.3 : value;
+    }
+  }
+  return shown;
 }
 
 function signs(now, kari) {
@@ -1286,17 +1722,25 @@ function frame(now) {
   }
   shownBal += ((S ? S.bal : 0) - shownBal) * (reduced ? 1 : 0.15);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const fade = Math.max(0, (shakeUntil - now) / 220);
+  const joltX = (Math.random() - 0.5) * shakePower * fade, joltY = (Math.random() - 0.5) * shakePower * fade;
   if (background) {
-    ctx.drawImage(background, 0, 0);
+    ctx.drawImage(background, (joltX - view.x) * view.scale, joltY * view.scale);
   }
-  const scale = cv.width / W;
-  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  ctx.setTransform(view.scale, 0, 0, view.scale, (joltX - view.x) * view.scale, joltY * view.scale);
   clouds(now);
   shimmer(now);
   flag(now);
   cow(now);
   crowd(now);
-  const {you, kari} = poses(now);
+  const {you, kari} = smooth(poses(now));
+  if (anim && anim.kind === 'throw' && !anim.landed && now - anim.t0 >= anim.dur * THROW_LANDING) {
+    anim.landed = true;
+    const loserX = W / 2 - (S.over === 'win' ? 1 : -1) * 80;
+    dust(loserX + (S.over === 'win' ? 90 : -90), 40);
+    shake(now, 12);
+    sound('slam');
+  }
   ctx.fillStyle = 'rgba(80,50,20,.25)';
   ctx.beginPath();
   ctx.ellipse(W / 2 + shownBal * 1.2, GROUND + 2, 120, 12, 0, 0, Math.PI * 2);
@@ -1319,8 +1763,12 @@ function frame(now) {
 
 const resizeObserver = new ResizeObserver(() => {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  // Narrow screens see only the middle of the scene, so the wrestlers stay big.
+  const viewWidth = cv.clientWidth < 600 ? 600 : W;
+  cv.style.aspectRatio = `${viewWidth} / ${H}`;
   cv.width = Math.round(cv.clientWidth * dpr);
-  cv.height = Math.round(cv.width * H / W);
+  cv.height = Math.round(cv.width * H / viewWidth);
+  view = {x: (W - viewWidth) / 2, w: viewWidth, scale: cv.width / viewWidth};
   buildBackground();
 });
 resizeObserver.observe(cv);
@@ -1350,6 +1798,8 @@ addEventListener('keydown', e => {
   action(performance.now());
 });
 $('startButton').addEventListener('click', start);
+$('soundButton').addEventListener('click', toggleSound);
+$('volume').addEventListener('input', changeVolume);
 $('language').addEventListener('change', () => {
   language = $('language').value;
   try {
