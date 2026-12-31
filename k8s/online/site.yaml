@@ -1,0 +1,46 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: game
+spec:
+  selector:
+    app: game
+  ports:
+    - port: 8080
+---
+# One copy: a static game starts in seconds, and the rolling update starts the new copy before stopping the old one.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: game
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: game
+  template:
+    metadata:
+      labels:
+        app: game
+    spec:
+      securityContext:
+        runAsNonRoot: true
+      containers:
+        - name: game
+          image: lutte-suisse
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 8080
+            periodSeconds: 5
+          resources:
+            requests:
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5

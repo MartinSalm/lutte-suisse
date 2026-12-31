@@ -42,3 +42,9 @@ Kurz, Brienzer and Übersprung are three of the main Schwingen throws (the feder
 ## Architecture
 
 One HTML page with its script, served by nginx: no backend, no database, no build step. The game runs in the player's browser, so the server only sends files: about 15 MiB of memory.
+
+## Online
+
+At https://helvetigames.ch/lutte-suisse/, in the namespace `lutte-suisse` of the shared k3s server made with Terraform in [portfolio-infra](https://github.com/MartinSalm/portfolio-infra), which also holds the namespace and the Argo CD Application.
+
+Every merge to `main` builds the image for ARM, publishes it on GHCR and commits its tag in [k8s/online](k8s/online). Argo CD, in the cluster, applies what changed. CI has no access to the cluster. The route removes `/lutte-suisse` before the request reaches the pod.

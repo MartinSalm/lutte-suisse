@@ -1,0 +1,10 @@
+# The shared portfolio server (MartinSalm/portfolio-infra), which creates the namespace.
+# Deployed by Argo CD from this folder on main. CI writes the new image tag (the commit SHA) after each build.
+namespace: lutte-suisse
+resources:
+  - site.yaml
+  - route.yaml
+images:
+  - name: lutte-suisse
+    newName: ghcr.io/martinsalm/lutte-suisse
+    newTag: latest
