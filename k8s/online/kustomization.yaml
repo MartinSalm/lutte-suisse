@@ -7,4 +7,4 @@ resources:
 images:
   - name: lutte-suisse
     newName: ghcr.io/martinsalm/lutte-suisse
-    newTag: latest
+    newTag: 10a82c7ed59a56df5ba749763b76b6ec543f81da
