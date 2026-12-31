@@ -1,513 +1,1268 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Schwingen prototype</title>
-<meta name="claude:search" content="A 2D Swiss wrestling (Schwingen, lutte suisse) fighting game prototype. You play the wrestler on the left against a computer opponent on the right, reading the opponent's next move and choosing the grip that beats it, with buttons or keys 1 to 4 to throw him on his back in the sawdust ring. Alpine scene with mountains, a lake, a sun, a chalet and a grazing cow. Works on computer and phone.">
+<title>Lutte suisse</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light;--red:#c8102e;--deep:#8a0c20;--saw:#e9c88e;--ink:#1c1410}
+:root{color-scheme:light;--red:#c8102e;--deep:#8a0c20;--ink:#1c1410}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--red);color:#fff;font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
 main{max-width:1000px;margin:0 auto;padding:16px}
 header{display:flex;align-items:baseline;justify-content:space-between;gap:4px 16px;flex-wrap:wrap;margin-bottom:12px}
 h1{font:400 clamp(32px,6vw,48px)/1.05 'Archivo Black',Impact,sans-serif;margin:0}
-header p{margin:0;font-size:15px}
+header p{margin:0;font-size:15px;flex:1}
+select{font:inherit;font-size:16px;border:0;border-radius:10px;padding:8px 10px;min-height:44px;background:#fff;color:var(--ink)}
 .hud{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px;align-items:center;margin-bottom:8px;font-weight:700;font-size:14px}
 .hud .r{text-align:end}
 .bar{height:10px;border-radius:5px;background:var(--deep);overflow:hidden;margin-top:4px}
-.bar i{display:block;height:100%;background:#fff;transition:width .3s}
-.hud .r .bar i{margin-inline-start:auto}
-.gang{background:#fff;color:var(--red);border-radius:20px;padding:4px 12px;white-space:nowrap}
+.bar i{display:block;height:100%;width:100%;background:#fff}
+.clock{background:#fff;color:var(--red);border-radius:20px;padding:4px 12px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .stage{position:relative;border-radius:14px;overflow:hidden;border:4px solid #fff;background:#9fd3f0;box-shadow:0 10px 30px rgba(0,0,0,.3)}
 canvas{display:block;width:100%;aspect-ratio:16/9}
-.end{position:absolute;inset:0;display:grid;place-content:center;gap:12px;text-align:center;background:rgba(28,20,16,.55);padding:16px}
-.end[hidden]{display:none}
-.end h2{font:400 clamp(28px,5vw,44px)/1.05 'Archivo Black',Impact,sans-serif;margin:0}
-.end p{margin:0;max-width:34em}
+.panel{position:absolute;inset:0;display:grid;place-content:safe center;overflow-y:auto;gap:12px;text-align:center;background:rgba(28,20,16,.55);padding:16px}
+.panel[hidden]{display:none}
+.panel h2{font:400 clamp(26px,5vw,44px)/1.05 'Archivo Black',Impact,sans-serif;margin:0}
+.panel p{margin:0;max-width:34em}
+.panel button{justify-self:center;background:#fff;color:var(--red);font-weight:700;padding:10px 26px}
+.levels{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;font-weight:700}
+.levels button{background:rgba(255,255,255,.18);color:#fff;padding:8px 16px;box-shadow:inset 0 0 0 2px #fff}
+.levels button[aria-pressed=true]{background:#fff;color:var(--red)}
 .meter{position:relative;height:18px;margin:14px 0 4px;border-radius:9px;background:linear-gradient(90deg,var(--deep),#fff 50%,var(--deep))}
-.meter b{position:absolute;top:-5px;width:6px;height:28px;margin-left:-3px;border-radius:3px;background:var(--ink);box-shadow:0 0 0 2px #fff;transition:left .4s}
+.meter b{position:absolute;top:-5px;width:6px;height:28px;margin-left:-3px;border-radius:3px;background:var(--ink);box-shadow:0 0 0 2px #fff}
 .ends{display:flex;justify-content:space-between;font-size:13px;opacity:.9}
-#msg{min-height:3em;margin:10px 0;font-weight:600}
-.moves{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-button{font:inherit;cursor:pointer;border:0;border-radius:12px;min-height:44px}
-.moves button{background:#fff;color:var(--ink);padding:10px 8px;text-align:center;box-shadow:0 4px 0 var(--deep)}
-.moves button:active{transform:translateY(3px);box-shadow:0 1px 0 var(--deep)}
-.moves button:disabled{opacity:.45;cursor:default;transform:none}
-.moves strong{display:block;font:400 19px/1.2 'Archivo Black',Impact,sans-serif;color:var(--red)}
-.moves span{display:block;font-size:13px;line-height:1.3}
-.moves kbd{font:600 12px Inter,sans-serif;opacity:.6}
-.end button{justify-self:center;background:#fff;color:var(--red);font-weight:700;padding:10px 22px}
+.controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;min-height:44px;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+.controls button{background:#fff;color:var(--ink);padding:14px 10px;min-height:88px;box-shadow:0 5px 0 var(--deep)}
+.controls button.down{transform:translateY(4px);box-shadow:0 1px 0 var(--deep)}
+.controls button:disabled{opacity:.5;cursor:default}
+.controls strong{display:block;font:400 22px/1.2 'Archivo Black',Impact,sans-serif;color:var(--red)}
+.controls span{display:block;font-size:13px;line-height:1.35}
 button:focus-visible{outline:3px solid #ffd84d;outline-offset:2px}
 footer{margin-top:16px;font-size:13px;opacity:.85}
-@media(max-width:600px){.moves{grid-template-columns:repeat(2,minmax(0,1fr))}.moves kbd{display:none}}
+@media(max-width:600px){.keys{display:none}header p{order:3;flex-basis:100%}.panel{position:static;background:var(--ink);gap:10px}.panel p{font-size:14px;line-height:1.45}}
 </style>
 </head>
 <body>
 <main>
 <header>
-<h1>Schwingen</h1>
-<p>Throw him flat on his back in the sawdust. Prototype.</p>
+<h1 data-i18n="title">Lutte suisse</h1>
+<p data-i18n="tagline">Mets Kari sur le dos dans la sciure.</p>
+<select id="language" aria-label="Langue · Sprache · Lingua · Language">
+<option value="fr">Français</option>
+<option value="de">Deutsch</option>
+<option value="it">Italiano</option>
+<option value="en">English</option>
+</select>
 </header>
 <div class="hud">
-<div>You<div class="bar"><i id="pSt"></i></div></div>
-<div class="gang" id="gang">Exchange 1 / 12</div>
-<div class="r">Kari<div class="bar"><i id="cSt"></i></div></div>
+<div><span data-i18n="you">Toi</span><div class="bar"><i id="stamina"></i></div></div>
+<div class="clock" id="clock">60 s</div>
+<div class="r">Kari</div>
 </div>
 <div class="stage">
-<canvas id="cv" aria-label="Two Swiss wrestlers gripping each other in a sawdust ring, with mountains, a lake and a cow behind them"></canvas>
-<div class="end" id="end" hidden>
-<h2 id="endTitle"></h2>
-<p id="endText"></p>
-<button id="again" type="button">Wrestle again</button>
+<canvas id="cv"></canvas>
+<div class="panel" id="panel">
+<h2 id="panelTitle"></h2>
+<p id="panelText"></p>
+<div class="levels" role="group" aria-labelledby="levelLabel">
+<span id="levelLabel" data-i18n="level"></span>
+<button type="button" data-level="easy" data-i18n="easy"></button>
+<button type="button" data-level="normal" data-i18n="normal"></button>
+<button type="button" data-level="hard" data-i18n="hard"></button>
+</div>
+<button id="startButton" type="button"></button>
 </div>
 </div>
 <div class="meter" aria-hidden="true"><b id="mark"></b></div>
-<div class="ends"><span>← You go down</span><span>He goes down →</span></div>
-<p id="msg" aria-live="polite"></p>
-<div class="moves" id="moves"></div>
-<footer>Stamina is the white bar: attacks cost it, Abwehr gives it back. Watch Kari: he always shows his next move. Pick the attack that beats it. After 12 exchanges without a throw, the fight is a draw (gestellt).</footer>
+<div class="ends"><span data-i18n="youDown"></span><span data-i18n="kariDown"></span></div>
+<div class="controls">
+<button id="highButton" type="button"><strong data-i18n="high"></strong><span data-i18n="highSub"></span><span class="keys">↑ / W</span></button>
+<button id="lowButton" type="button"><strong data-i18n="low"></strong><span data-i18n="lowSub"></span><span class="keys">↓ / S</span></button>
+<button id="attackButton" type="button"><strong data-i18n="attack"></strong><span data-i18n="attackSub"></span><span class="keys">→ / D / ␣</span></button>
+</div>
+<footer data-i18n="footer"></footer>
 </main>
 <script>
 {
-const MOVES = {
-  kurz: {name: 'Kurz', power: 30, cost: 24, beats: 'hufter', tip: 'Strong pull by the shorts'},
-  hufter: {name: 'Hüfter', power: 26, cost: 18, beats: 'brienzer', tip: 'Hip throw'},
-  brienzer: {name: 'Brienzer', power: 22, cost: 12, beats: 'kurz', tip: 'Quick leg hook'},
-  abwehr: {name: 'Abwehr', power: 0, cost: -18, tip: 'Block and breathe'}
+const W = 960, H = 540, GROUND = 470;
+const RULES = {
+  fightSeconds: 60,
+  windupStart: 900, windupMin: 420, windupStep: 45,
+  idleMin: 900, idleMax: 1800,
+  dizzy: 800, dizzyPerfect: 1300, perfectShare: 0.35, blockedTooEarly: 450,
+  feintsAfter: 12, feintChance: 0.35, feintSwitch: 0.45, fooled: 500,
+  kariHit: 15, counterHit: 13, pokeHit: 2,
+  attackCost: 18, staminaPerSecond: 24
 };
-const KEYS = Object.keys(MOVES);
-const MAX_EXCHANGES = 12;
-const W = 960, H = 540, GROUND = 468;
-const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Easy leaves time to react: long wind-ups, no fakes until late. Hard needs quick reflexes.
+const LEVELS = {
+  easy: {windupStart: 1500, windupMin: 950, windupStep: 30, feintsAfter: 30, feintChance: 0.2, kariHit: 12, dizzy: 1000, dizzyPerfect: 1500},
+  normal: {},
+  hard: {windupStart: 650, windupMin: 300, windupStep: 40, feintsAfter: 5, feintChance: 0.5, kariHit: 18, idleMin: 700, idleMax: 1400}
+};
+const LEVEL_KEY = 'lutte-suisse-level';
+let level = 'normal';
+try {
+  const savedLevel = localStorage.getItem(LEVEL_KEY);
+  if (LEVELS[savedLevel]) {
+    level = savedLevel;
+  }
+} catch {
+  // Storage unavailable: normal until the visitor picks another level.
+}
+let rules = {...RULES, ...LEVELS[level]};
 const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
 const $ = id => document.getElementById(id);
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-let S;
-let shownBal = 0, anim = null, particles = [];
-const speckles = Array.from({length: 260}, () => {
-  const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random());
-  return {x: W / 2 + Math.cos(a) * r * 330, y: GROUND + 6 + Math.sin(a) * r * 52, c: Math.random() < .5 ? '#d6b271' : '#f5dfb0'};
-});
+let S = null;
+let shownBal = 0, anim = null, particles = [], popups = [], lastTime = 0;
+let background = null;
 
-const TELLS = {
-  kurz: 'Kari tightens his grip on your shorts: a Kurz is coming.',
-  hufter: 'Kari turns his hip in: a Hüfter is coming.',
-  brienzer: 'Kari shifts his weight onto one leg: a Brienzer is coming.',
-  abwehr: 'Kari is out of breath and digs in to defend.'
+// ---------- languages ----------
+const TEXTS = {
+  fr: {
+    level: 'Difficulté', easy: 'Facile', normal: 'Normal', hard: 'Difficile',
+    title: 'Lutte suisse', tagline: 'Mets Kari sur le dos dans la sciure.', you: 'Toi',
+    canvas: 'Deux lutteurs se tiennent par la culotte dans un rond de sciure, devant un chalet, une vache, un lac et les Alpes',
+    introTitle: 'Prêt ?',
+    introText: "Chacun tient la culotte de l'autre : une main au Gurt, la ceinture dans le dos, l'autre au Gestöss, le bas roulé de la jambe. Quand Kari clignote en rouge, il annonce sa prise : un Kurz, qui tire sur tes épaules, ou un Brienz, qui vise tes jambes. Contre cette prise, puis lance un saut croisé pendant qu'il est sonné. Contre tard pour un contre parfait. Après un moment, il feinte une prise et passe à l'autre.",
+    start: 'Commencer', again: 'Encore une passe', youDown: '← Tu tombes', kariDown: 'Kari tombe →',
+    high: 'Kurz', highSub: 'Contrer son Kurz', low: 'Brienz', lowSub: 'Contrer son Brienz', attack: 'Saut croisé', attackSub: 'Quand il est sonné', throwHigh: 'Kurz !', throwLow: 'Brienz !',
+    footer: "Un contre dans le dernier tiers de son élan est parfait : il reste sonné plus longtemps. Contrer trop tôt, ou sur une feinte, te fige un instant. Kari attaque de plus en plus vite. Après 60 secondes sans chute, la passe est nulle.",
+    blocked: 'Contré', perfect: 'Parfait !', tooEarly: 'Trop tôt', fooled: 'Feinte !', wrongSide: 'Mauvaise prise !', hit: 'Touché !', countered: 'Il te prend !', through: 'Kari passe !',
+    winTitle: 'Gagné !', winText: 'Kari est sur le dos en {seconds} secondes, avec {perfects} contres parfaits. Comme le veut la tradition, tu lui enlèves la sciure du dos.',
+    lossTitle: 'Kari gagne', lossText: "Il t'enlève la sciure du dos et te serre la main. Lis sa prise, et attends qu'elle se fixe avant de contrer.",
+    drawTitle: 'Passe nulle', drawText: '60 secondes et personne sur le dos. Honneur aux deux.'
+  },
+  de: {
+    level: 'Schwierigkeit', easy: 'Leicht', normal: 'Mittel', hard: 'Schwer',
+    title: 'Schwingen', tagline: 'Leg Kari flach auf den Rücken ins Sägemehl.', you: 'Du',
+    canvas: 'Zwei Schwinger halten sich an der Zwilchhose im Sägemehlring, vor einem Chalet, einer Kuh, einem See und den Alpen',
+    introTitle: 'Bereit?',
+    introText: 'Jeder hält die Zwilchhose des anderen: eine Hand am Gurt hinten, die andere am Gestöss, dem umgerollten Hosenbein. Wenn Kari rot blinkt, zeigt er seinen Schwung an: einen Kurz, der an deinen Schultern zieht, oder einen Brienzer, der auf deine Beine zielt. Wehr diesen Schwung ab, dann setz zum Übersprung an, solange er benommen ist. Wehr spät ab für eine perfekte Abwehr. Nach einer Weile täuscht er einen Schwung an und wechselt.',
+    start: 'Los', again: 'Nochmals schwingen', youDown: '← Du liegst', kariDown: 'Kari liegt →',
+    high: 'Kurz', highSub: 'Seinen Kurz abwehren', low: 'Brienzer', lowSub: 'Seinen Brienzer abwehren', attack: 'Übersprung', attackSub: 'Wenn er benommen ist', throwHigh: 'Kurz!', throwLow: 'Brienzer!',
+    footer: 'Eine Abwehr im letzten Drittel seines Anlaufs ist perfekt: Er bleibt länger benommen. Zu früh oder auf eine Finte abwehren hält dich kurz fest. Kari greift immer schneller an. Nach 60 Sekunden ohne Wurf ist der Gang gestellt.',
+    blocked: 'Abgewehrt', perfect: 'Perfekt!', tooEarly: 'Zu früh', fooled: 'Finte!', wrongSide: 'Falscher Schwung!', hit: 'Treffer!', countered: 'Gekontert!', through: 'Kari kommt durch!',
+    winTitle: 'Gewonnen!', winText: 'Plattwurf nach {seconds} Sekunden, mit {perfects} perfekten Abwehren. Wie es der Brauch will, putzt du Kari das Sägemehl vom Rücken.',
+    lossTitle: 'Kari gewinnt', lossText: 'Er putzt dir das Sägemehl vom Rücken und gibt dir die Hand. Lies seinen Schwung und warte, bis er feststeht.',
+    drawTitle: 'Gestellt', drawText: '60 Sekunden und keiner auf dem Rücken. Ehre beiden.'
+  },
+  it: {
+    level: 'Difficoltà', easy: 'Facile', normal: 'Normale', hard: 'Difficile',
+    title: 'Lotta svizzera', tagline: 'Metti Kari sulla schiena nella segatura.', you: 'Tu',
+    canvas: 'Due lottatori si tengono per i pantaloni di lotta in un cerchio di segatura, davanti a uno chalet, una mucca, un lago e le Alpi',
+    introTitle: 'Pronto?',
+    introText: "Ognuno tiene i pantaloni di lotta dell'altro: una mano alla cintura dietro (Gurt), l'altra all'orlo arrotolato della gamba (Gestöss). Quando Kari lampeggia di rosso, annuncia la sua presa: un Kurz, che tira sulle tue spalle, o un Brienzer, che mira alle tue gambe. Para quella presa, poi lancia un Übersprung mentre è stordito. Para tardi per una parata perfetta. Dopo un po', finge una presa e passa all'altra.",
+    start: 'Inizia', again: 'Un altro incontro', youDown: '← Cadi tu', kariDown: 'Cade Kari →',
+    high: 'Kurz', highSub: 'Parare il suo Kurz', low: 'Brienzer', lowSub: 'Parare il suo Brienzer', attack: 'Übersprung', attackSub: 'Quando è stordito', throwHigh: 'Kurz!', throwLow: 'Brienzer!',
+    footer: "Una parata nell'ultimo terzo della sua carica è perfetta: resta stordito più a lungo. Parare troppo presto, o su una finta, ti blocca per un attimo. Kari attacca sempre più veloce. Dopo 60 secondi senza caduta, l'incontro è pari.",
+    blocked: 'Parato', perfect: 'Perfetto!', tooEarly: 'Troppo presto', fooled: 'Finta!', wrongSide: 'Presa sbagliata!', hit: 'Colpito!', countered: 'Contrattacco!', through: 'Kari passa!',
+    winTitle: 'Hai vinto!', winText: 'Kari è sulla schiena in {seconds} secondi, con {perfects} parate perfette. Come vuole la tradizione, gli togli la segatura dalla schiena.',
+    lossTitle: 'Vince Kari', lossText: 'Ti toglie la segatura dalla schiena e ti stringe la mano. Leggi la sua presa e aspetta che sia sicura prima di parare.',
+    drawTitle: 'Pari', drawText: '60 secondi e nessuno sulla schiena. Onore a entrambi.'
+  },
+  en: {
+    level: 'Difficulty', easy: 'Easy', normal: 'Normal', hard: 'Hard',
+    title: 'Swiss wrestling', tagline: 'Throw Kari flat on his back in the sawdust.', you: 'You',
+    canvas: 'Two Swiss wrestlers holding each other by the shorts in a sawdust ring, in front of a chalet, a cow, a lake and the Alps',
+    introTitle: 'Ready?',
+    introText: "Each holds the other's wrestling shorts: one hand on the Gurt, the belt at the back, the other on the Gestöss, the rolled hem of the leg. When Kari flashes red, he shows his throw: a Kurz, pulling at your shoulders, or a Brienzer, going for your legs. Counter that throw, then go for an Übersprung while he is dizzy. Counter late for a perfect block. After a while, he fakes one throw and switches to the other.",
+    start: 'Start', again: 'Wrestle again', youDown: '← You go down', kariDown: 'Kari goes down →',
+    high: 'Kurz', highSub: 'Counter his Kurz', low: 'Brienzer', lowSub: 'Counter his Brienzer', attack: 'Übersprung', attackSub: 'When he is dizzy', throwHigh: 'Kurz!', throwLow: 'Brienzer!',
+    footer: 'A counter in the last third of his wind-up is perfect: he stays dizzy longer. Countering too early, or on a fake, leaves you stuck for a moment. Kari attacks faster as the fight goes on. After 60 seconds without a throw, the bout is a draw (gestellt).',
+    blocked: 'Blocked', perfect: 'Perfect!', tooEarly: 'Too early', fooled: 'Fooled!', wrongSide: 'Wrong throw!', hit: 'Hit!', countered: 'Countered!', through: 'Kari got through!',
+    winTitle: 'You win!', winText: "Plattwurf in {seconds} seconds, with {perfects} perfect blocks. As tradition wants, you brush the sawdust off Kari's back.",
+    lossTitle: 'Kari wins', lossText: 'He brushes the sawdust off your back and shakes your hand. Read his throw, and wait for it to settle before you counter.',
+    drawTitle: 'Gestellt', drawText: 'Sixty seconds and nobody on his back. A draw: honour to both.'
+  }
 };
-
-function fresh() {
-  const state = {bal: 0, pSt: 100, cSt: 100, exchange: 0, last: null, over: null, next: null, msg: ''};
-  state.next = planMove(state);
-  state.msg = "Both wrestlers grip each other's shorts. " + TELLS[state.next];
-  return state;
-}
-
-function clamp(value, low, high) {
-  return Math.max(low, Math.min(high, value));
-}
-
-function strength(move, stamina) {
-  return MOVES[move].power * (0.55 + 0.45 * stamina / 100);
-}
-
-// Kari always shows his next move: reading it and picking the move that beats it wins.
-function planMove(state) {
-  const attacks = KEYS.filter(k => k !== 'abwehr' && MOVES[k].cost <= state.cSt);
-  if (state.cSt < 25 || !attacks.length) {
-    return 'abwehr';
+// The key "language" is the one the other games on helvetigames.ch use, so one choice applies everywhere.
+const LANGUAGE_KEY = 'language';
+let language = 'fr';
+try {
+  const saved = localStorage.getItem(LANGUAGE_KEY);
+  if (TEXTS[saved]) {
+    language = saved;
   }
-  return attacks[Math.floor(Math.random() * attacks.length)];
+} catch {
+  // Storage unavailable (private mode): French until the visitor picks another language.
 }
 
-function resolve(p, c) {
-  const pn = MOVES[p].name, cn = MOVES[c].name;
-  let shift = 0, text;
-  if (p === 'abwehr' && c === 'abwehr') {
-    text = 'Both hold tight and catch their breath.';
-  } else if (p === 'abwehr') {
-    shift = -strength(c, S.cSt) * 0.3;
-    text = `He tries a ${cn}. You block most of it.`;
-  } else if (c === 'abwehr') {
-    shift = strength(p, S.pSt) * 0.3;
-    text = `Your ${pn} hits his guard. He blocks most of it.`;
-  } else if (p === c) {
-    shift = (strength(p, S.pSt) - strength(c, S.cSt)) * 0.5;
-    text = `Both go for the ${pn}. Shoulders lock.`;
-  } else if (MOVES[p].beats === c) {
-    shift = strength(p, S.pSt) + 8;
-    text = `Your ${pn} beats his ${cn}!`;
-  } else {
-    shift = -(strength(c, S.cSt) + 8);
-    text = `His ${cn} beats your ${pn}.`;
-  }
-  S.pSt = clamp(S.pSt - MOVES[p].cost, 0, 100);
-  S.cSt = clamp(S.cSt - MOVES[c].cost, 0, 100);
-  S.bal = clamp(S.bal + shift, -100, 100);
-  S.last = p;
-  S.exchange++;
-  S.msg = text;
-  return shift;
+function t(key, values = {}) {
+  return TEXTS[language][key].replace(/\{(\w+)\}/g, (match, name) => values[name]);
 }
 
-function play(move) {
-  if (anim || S.over || MOVES[move].cost > S.pSt) {
+function renderPanel() {
+  if (!S || !S.over) {
+    $('panelTitle').textContent = t('introTitle');
+    $('panelText').textContent = t('introText');
+    $('startButton').textContent = t('start');
     return;
   }
-  const shift = resolve(move, S.next);
-  if (Math.abs(S.bal) < 100 && S.exchange < MAX_EXCHANGES) {
-    S.next = planMove(S);
-    S.msg += ' ' + TELLS[S.next];
-  }
-  const winner = Math.abs(shift) < 6 ? 0 : Math.sign(shift);
-  anim = {kind: 'clash', t0: performance.now(), dur: reduced ? 1 : 650, winner, big: Math.abs(shift) > 20};
-  if (winner && !reduced) {
-    dust(winner > 0 ? posX(1) : posX(-1), 14);
-  }
-  render();
+  const seconds = Math.round((S.endedAt - S.startedAt) / 1000);
+  $('panelTitle').textContent = t(S.over + 'Title');
+  $('panelText').textContent = t(S.over + 'Text', {seconds, perfects: S.perfects});
+  $('startButton').textContent = t('again');
 }
 
-function finishClash() {
-  if (Math.abs(S.bal) >= 100) {
-    const youWin = S.bal > 0;
-    S.over = youWin ? 'win' : 'loss';
-    S.msg = youWin ? 'Plattwurf! Kari is flat on his back.' : 'Plattwurf. You are flat on your back.';
-    anim = {kind: 'throw', t0: performance.now(), dur: reduced ? 1 : 1100, winner: youWin ? 1 : -1};
-    dust(youWin ? posX(-1) + 60 : posX(1) - 60, 30);
-  } else if (S.exchange >= MAX_EXCHANGES) {
-    S.over = 'draw';
-    S.msg = 'Time. Nobody went down: the fight is gestellt.';
-    anim = null;
-  } else {
-    anim = null;
-  }
-  render();
-}
-
-const ENDINGS = {
-  win: ['You win!', 'Both shoulders in the sawdust: a clean throw. As tradition wants, you brush the sawdust off his back.'],
-  loss: ['Kari wins', 'He brushes the sawdust off your back and shakes your hand. Try a different grip next time.'],
-  draw: ['Gestellt', 'Twelve exchanges and nobody on his back. A draw: honour to both.']
-};
-
-function render() {
-  $('pSt').style.width = S.pSt + '%';
-  $('cSt').style.width = S.cSt + '%';
-  $('gang').textContent = `Exchange ${Math.min(S.exchange + 1, MAX_EXCHANGES)} / ${MAX_EXCHANGES}`;
-  $('mark').style.left = (50 + S.bal / 2) + '%';
-  $('msg').textContent = S.msg;
-  document.querySelectorAll('.moves button').forEach(b => {
-    b.disabled = !!anim || !!S.over || MOVES[b.dataset.m].cost > S.pSt;
+function applyLanguage() {
+  document.documentElement.lang = language;
+  document.title = t('title');
+  document.querySelectorAll('[data-i18n]').forEach(element => {
+    element.textContent = t(element.dataset.i18n);
   });
-  const showEnd = S.over && !(anim && anim.kind === 'throw');
-  $('end').hidden = !showEnd;
-  if (showEnd) {
-    $('endTitle').textContent = ENDINGS[S.over][0];
-    $('endText').textContent = ENDINGS[S.over][1];
+  cv.setAttribute('aria-label', t('canvas'));
+  $('language').value = language;
+  renderPanel();
+}
+
+// ---------- the fight ----------
+function newFight(now) {
+  return {
+    running: true, over: null, bal: 0, stamina: 100, startedAt: now, endedAt: 0,
+    phase: 'idle', phaseStart: now, phaseEnd: now + randomIdle(), windup: rules.windupStart,
+    side: 'high', feint: false, stuckUntil: 0, perfects: 0
+  };
+}
+
+function randomIdle() {
+  return rules.idleMin + Math.random() * (rules.idleMax - rules.idleMin);
+}
+
+function pushBalance(amount) {
+  S.bal = Math.max(-100, Math.min(100, S.bal + amount));
+}
+
+function popup(text, color, side) {
+  popups.push({text, color, x: posX(side), y: GROUND - 230, t0: performance.now()});
+}
+
+function startWindup(now) {
+  S.phase = 'windup';
+  S.phaseStart = now;
+  S.phaseEnd = now + S.windup;
+  S.side = Math.random() < 0.5 ? 'high' : 'low';
+  S.feint = (now - S.startedAt) / 1000 > rules.feintsAfter && Math.random() < rules.feintChance;
+}
+
+function feintPending(now) {
+  return S.feint && now < S.phaseStart + S.windup * rules.feintSwitch;
+}
+
+// A feint shows one side, then switches to the other part-way through the wind-up.
+function attackSide(now) {
+  if (S.feint && !feintPending(now)) {
+    return S.side === 'high' ? 'low' : 'high';
   }
+  return S.side;
+}
+
+function block(side, now) {
+  if (!S || !S.running || now < S.stuckUntil) {
+    return;
+  }
+  if (S.phase !== 'windup') {
+    S.stuckUntil = now + rules.blockedTooEarly;
+    popup(t('tooEarly'), '#ffffff', -1);
+    return;
+  }
+  if (feintPending(now)) {
+    S.stuckUntil = now + rules.fooled;
+    popup(t('fooled'), '#ffffff', -1);
+    return;
+  }
+  if (side !== attackSide(now)) {
+    kariStrikes(now, t('wrongSide'));
+    return;
+  }
+  const perfect = S.phaseEnd - now <= S.windup * rules.perfectShare;
+  S.phase = 'dizzy';
+  S.phaseStart = now;
+  S.phaseEnd = now + (perfect ? rules.dizzyPerfect : rules.dizzy);
+  S.windup = Math.max(rules.windupMin, S.windup - rules.windupStep);
+  if (perfect) {
+    S.perfects++;
+    cheerUntil = now + 600;
+  }
+  popup(t(perfect ? 'perfect' : 'blocked'), '#ffd84d', 1);
+}
+
+function attack(now) {
+  if (!S || !S.running || now < S.stuckUntil || S.stamina < rules.attackCost) {
+    return;
+  }
+  S.stamina -= rules.attackCost;
+  if (S.phase === 'dizzy') {
+    pushBalance(rules.counterHit);
+    anim = {kind: 'hit', t0: now, dur: 320};
+    dust(posX(1), 12);
+    popup(t('hit'), '#ffd84d', 1);
+    cheerUntil = now + 700;
+  } else if (S.phase === 'windup') {
+    kariStrikes(now, t('countered'));
+  } else {
+    pushBalance(rules.pokeHit);
+    anim = {kind: 'poke', t0: now, dur: 220};
+  }
+  checkEnd(now);
+}
+
+function kariStrikes(now, text) {
+  pushBalance(-rules.kariHit);
+  anim = {kind: 'strike', t0: now, dur: 380};
+  dust(posX(-1), 12);
+  popup(text, '#ffffff', -1);
+  S.phase = 'idle';
+  S.phaseStart = now;
+  S.phaseEnd = now + randomIdle();
+}
+
+function update(now, dt) {
+  if (!S || !S.running) {
+    return;
+  }
+  S.stamina = Math.min(100, S.stamina + rules.staminaPerSecond * dt);
+  if (now >= S.phaseEnd) {
+    if (S.phase === 'idle') {
+      startWindup(now);
+    } else if (S.phase === 'windup') {
+      kariStrikes(now, t('through'));
+    } else {
+      S.phase = 'idle';
+      S.phaseStart = now;
+      S.phaseEnd = now + randomIdle();
+    }
+  }
+  checkEnd(now);
+}
+
+function checkEnd(now) {
+  if (!S.running) {
+    return;
+  }
+  const elapsed = (now - S.startedAt) / 1000;
+  if (Math.abs(S.bal) >= 100) {
+    S.over = S.bal > 0 ? 'win' : 'loss';
+  } else if (elapsed >= rules.fightSeconds) {
+    S.over = 'draw';
+  } else {
+    return;
+  }
+  S.running = false;
+  S.endedAt = now;
+  if (S.over !== 'draw') {
+    anim = {kind: 'throw', t0: now, dur: reduced ? 1 : 1100};
+    dust(S.over === 'win' ? posX(1) + 70 : posX(-1) - 70, 30);
+  }
+  setTimeout(showEnd, reduced ? 0 : 1300);
+}
+
+function showEnd() {
+  renderPanel();
+  $('panel').hidden = false;
+}
+
+function start() {
+  rules = {...RULES, ...LEVELS[level]};
+  S = newFight(performance.now());
+  shownBal = 0;
+  anim = null;
+  particles = [];
+  popups = [];
+  $('panel').hidden = true;
+}
+
+function renderHud(now) {
+  const stamina = S ? S.stamina : 100;
+  $('stamina').style.width = stamina + '%';
+  const elapsed = S ? ((S.running ? now : S.endedAt) - S.startedAt) / 1000 : 0;
+  $('clock').textContent = Math.min(rules.fightSeconds, Math.max(0, Math.ceil(rules.fightSeconds - elapsed))) + ' s';
+  $('mark').style.left = (50 + shownBal / 2) + '%';
+  const running = !!(S && S.running);
+  $('highButton').disabled = !running;
+  $('lowButton').disabled = !running;
+  $('attackButton').disabled = !running || stamina < rules.attackCost;
 }
 
 function dust(x, count) {
+  if (reduced) {
+    return;
+  }
   for (let i = 0; i < count; i++) {
     particles.push({x, y: GROUND - 4, vx: (Math.random() - .5) * 5, vy: -Math.random() * 4 - 1, life: 1});
   }
 }
 
 function posX(side) {
-  return W / 2 + shownBal * 1.2 + side * 62;
+  return W / 2 + shownBal * 1.2 + side * 56;
 }
 
-// ---------- drawing ----------
-function poly(points, color) {
+// ---------- background, drawn once per size ----------
+function seeded(seed) {
+  return () => {
+    seed = seed + 0x6D2B79F5 | 0;
+    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+function noise(seed) {
+  const random = seeded(seed), points = Array.from({length: 128}, random);
+  return x => {
+    const i = Math.floor(x), f = x - i, a = points[i & 127], b = points[(i + 1) & 127];
+    return a + (b - a) * (1 - Math.cos(f * Math.PI)) / 2;
+  };
+}
+
+function ridge(seed, base, amplitude, scale) {
+  const n = noise(seed), heights = [];
+  for (let x = 0; x <= W; x += 4) {
+    let value = 0, weight = 1, total = 0, s = scale;
+    for (let octave = 0; octave < 5; octave++) {
+      value += n(x / s + octave * 13.7) * weight;
+      total += weight;
+      weight /= 2;
+      s /= 2;
+    }
+    const shaped = Math.max(0, Math.min(1, (value / total - 0.5) * 1.9 + 0.5));
+    heights.push(base - amplitude * shaped);
+  }
+  return heights;
+}
+
+const FAR = ridge(11, 240, 180, 260), MID = ridge(23, 280, 120, 190), HILLS = ridge(37, 302, 42, 300);
+const TREES = (() => {
+  const random = seeded(5), trees = [];
+  for (let x = 0; x < W; x += 9 + random() * 14) {
+    trees.push({x, h: 14 + random() * 22});
+  }
+  return trees;
+})();
+
+function mountain(g, heights, bottom, top, low, snowLine, seed) {
+  const path = new Path2D();
+  path.moveTo(0, bottom);
+  heights.forEach((y, i) => path.lineTo(i * 4, y));
+  path.lineTo(W, bottom);
+  path.closePath();
+  const fill = g.createLinearGradient(0, Math.min(...heights), 0, bottom);
+  fill.addColorStop(0, top);
+  fill.addColorStop(1, low);
+  g.fillStyle = fill;
+  g.fill(path);
+  g.save();
+  g.clip(path);
+  if (snowLine) {
+    const n = noise(seed);
+    g.beginPath();
+    g.moveTo(0, 0);
+    for (let x = 0; x <= W; x += 4) {
+      g.lineTo(x, snowLine + (n(x / 14) - .5) * 30 + (n(x / 60 + 40) - .5) * 40);
+    }
+    g.lineTo(W, 0);
+    g.closePath();
+    const snow = g.createLinearGradient(0, 60, 0, snowLine + 30);
+    snow.addColorStop(0, '#ffffff');
+    snow.addColorStop(1, '#dce6f1');
+    g.fillStyle = snow;
+    g.fill();
+  }
+  // Slopes that face away from the sun, on the right, get darker. The blur hides the 4 px strips.
+  g.filter = 'blur(3px)';
+  for (let i = 3; i < heights.length - 4; i++) {
+    const rise = (heights[i - 3] - heights[i + 4]) / 7;
+    if (rise > 0) {
+      const shade = g.createLinearGradient(0, heights[i], 0, heights[i] + 90);
+      shade.addColorStop(0, `rgba(30,45,80,${Math.min(0.28, rise * 0.06)})`);
+      shade.addColorStop(1, 'rgba(30,45,80,0)');
+      g.fillStyle = shade;
+      g.fillRect(i * 4, heights[i], 4.5, 90);
+    }
+  }
+  g.filter = 'none';
+  g.restore();
+}
+
+function farScene(g) {
+  mountain(g, FAR, 300, '#9db3cc', '#c4d3e2', 190, 3);
+  mountain(g, MID, 320, '#7b95ad', '#9fb3c4', 222, 7);
+  mountain(g, HILLS, 330, '#3d6a44', '#5b8b52', 0, 0);
+  TREES.forEach(t => {
+    const base = 304;
+    g.fillStyle = '#24452b';
+    g.beginPath();
+    g.moveTo(t.x, base - t.h);
+    g.lineTo(t.x + t.h * 0.32, base);
+    g.lineTo(t.x - t.h * 0.32, base);
+    g.fill();
+    g.fillStyle = '#2f5a36';
+    g.beginPath();
+    g.moveTo(t.x, base - t.h);
+    g.lineTo(t.x + t.h * 0.32, base);
+    g.lineTo(t.x, base);
+    g.fill();
+  });
+}
+
+function buildBackground() {
+  const canvas = document.createElement('canvas');
+  canvas.width = cv.width;
+  canvas.height = cv.height;
+  const g = canvas.getContext('2d'), scale = cv.width / W;
+  g.setTransform(scale, 0, 0, scale, 0, 0);
+
+  const sky = g.createLinearGradient(0, 0, 0, 300);
+  sky.addColorStop(0, '#3f9ad8');
+  sky.addColorStop(1, '#d4ecf8');
+  g.fillStyle = sky;
+  g.fillRect(0, 0, W, H);
+  const halo = g.createRadialGradient(800, 95, 20, 800, 95, 150);
+  halo.addColorStop(0, 'rgba(255,244,190,.95)');
+  halo.addColorStop(1, 'rgba(255,244,190,0)');
+  g.fillStyle = halo;
+  g.fillRect(640, 0, 320, 260);
+  g.fillStyle = '#fff3b0';
+  g.beginPath();
+  g.arc(800, 95, 34, 0, Math.PI * 2);
+  g.fill();
+
+  farScene(g);
+
+  const water = g.createLinearGradient(0, 304, 0, 352);
+  water.addColorStop(0, '#5aa6d6');
+  water.addColorStop(1, '#2f7fb6');
+  g.fillStyle = water;
+  g.fillRect(0, 304, W, 48);
+  g.save();
+  g.beginPath();
+  g.rect(0, 304, W, 48);
+  g.clip();
+  g.globalAlpha = 0.35;
+  g.translate(0, 608);
+  g.scale(1, -1);
+  farScene(g);
+  g.restore();
+
+  const meadow = g.createLinearGradient(0, 336, 0, H);
+  meadow.addColorStop(0, '#8cc65c');
+  meadow.addColorStop(1, '#4a9035');
+  g.fillStyle = meadow;
+  g.beginPath();
+  g.moveTo(0, 352);
+  g.quadraticCurveTo(W / 2, 334, W, 352);
+  g.lineTo(W, H);
+  g.lineTo(0, H);
+  g.fill();
+  const random = seeded(9);
+  g.strokeStyle = 'rgba(40,90,30,.35)';
+  g.lineWidth = 1.2;
+  for (let i = 0; i < 400; i++) {
+    const x = random() * W, y = 350 + random() * 190;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x + (random() - .5) * 3, y - 3 - random() * 4);
+    g.stroke();
+  }
+
+  chalet(g, 150, 404);
+
+  const rim = g.createRadialGradient(W / 2, GROUND + 8, 40, W / 2, GROUND + 8, 360);
+  rim.addColorStop(0, '#f1d6a0');
+  rim.addColorStop(0.8, '#e2bf82');
+  rim.addColorStop(1, '#c79f60');
+  g.fillStyle = 'rgba(60,40,10,.25)';
+  g.beginPath();
+  g.ellipse(W / 2, GROUND + 14, 352, 62, 0, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = rim;
+  g.beginPath();
+  g.ellipse(W / 2, GROUND + 8, 344, 58, 0, 0, Math.PI * 2);
+  g.fill();
+  for (let i = 0; i < 500; i++) {
+    const a = random() * Math.PI * 2, r = Math.sqrt(random());
+    g.fillStyle = random() < .5 ? 'rgba(170,125,60,.5)' : 'rgba(255,240,200,.6)';
+    g.fillRect(W / 2 + Math.cos(a) * r * 336, GROUND + 8 + Math.sin(a) * r * 54, 2, 2);
+  }
+  background = canvas;
+}
+
+function chalet(g, x, y) {
+  g.fillStyle = 'rgba(30,50,20,.28)';
+  g.beginPath();
+  g.ellipse(x + 14, y + 2, 120, 10, 0, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = '#9b9a90';
+  g.fillRect(x - 88, y - 36, 176, 36);
+  g.fillStyle = '#85847a';
+  [[-80, -30, 26, 12], [-44, -18, 30, 12], [-6, -32, 24, 12], [30, -16, 28, 12], [62, -30, 22, 12]].forEach(([sx, sy, w, h]) => g.fillRect(x + sx, y + sy, w, h));
+  const wood = g.createLinearGradient(x - 84, 0, x + 84, 0);
+  wood.addColorStop(0, '#94592f');
+  wood.addColorStop(1, '#6b3f22');
+  g.fillStyle = wood;
+  g.fillRect(x - 84, y - 116, 168, 80);
+  g.beginPath();
+  g.moveTo(x - 84, y - 116);
+  g.lineTo(x, y - 166);
+  g.lineTo(x + 84, y - 116);
+  g.fill();
+  g.save();
+  g.beginPath();
+  g.moveTo(x - 84, y - 36);
+  g.lineTo(x - 84, y - 116);
+  g.lineTo(x, y - 166);
+  g.lineTo(x + 84, y - 116);
+  g.lineTo(x + 84, y - 36);
+  g.clip();
+  g.strokeStyle = 'rgba(0,0,0,.18)';
+  g.lineWidth = 1;
+  for (let yy = y - 160; yy < y - 36; yy += 8) {
+    g.beginPath();
+    g.moveTo(x - 84, yy);
+    g.lineTo(x + 84, yy);
+    g.stroke();
+  }
+  g.restore();
+  [x - 58, x - 18].forEach(wx => chaletWindow(g, wx, y - 90));
+  g.fillStyle = '#4a2c18';
+  g.fillRect(x + 30, y - 84, 30, 48);
+  g.fillStyle = '#d9b64a';
+  g.fillRect(x + 52, y - 62, 3, 3);
+  g.fillStyle = '#5b3820';
+  g.fillRect(x - 70, y - 124, 140, 6);
+  g.fillStyle = '#7a4a28';
+  for (let bx = x - 68; bx <= x + 66; bx += 8) {
+    g.fillRect(bx, y - 138, 3, 14);
+  }
+  g.fillRect(x - 70, y - 140, 140, 4);
+  chaletWindow(g, x - 10, y - 154);
+  g.fillStyle = 'rgba(0,0,0,.22)';
+  g.beginPath();
+  g.moveTo(x - 84, y - 116);
+  g.lineTo(x, y - 166);
+  g.lineTo(x + 84, y - 116);
+  g.lineTo(x + 84, y - 106);
+  g.lineTo(x, y - 154);
+  g.lineTo(x - 84, y - 106);
+  g.fill();
+  g.fillStyle = '#7d7d7d';
+  g.fillRect(x + 38, y - 178, 14, 30);
+  g.fillStyle = '#3e2414';
+  g.beginPath();
+  g.moveTo(x - 118, y - 104);
+  g.lineTo(x, y - 180);
+  g.lineTo(x + 118, y - 104);
+  g.lineTo(x + 108, y - 96);
+  g.lineTo(x, y - 164);
+  g.lineTo(x - 108, y - 96);
+  g.fill();
+  g.strokeStyle = '#6e4428';
+  g.lineWidth = 3;
+  g.beginPath();
+  g.moveTo(x - 118, y - 104);
+  g.lineTo(x, y - 180);
+  g.lineTo(x + 118, y - 104);
+  g.stroke();
+}
+
+function chaletWindow(g, x, y) {
+  g.fillStyle = '#2f6b3a';
+  g.fillRect(x - 10, y - 2, 8, 26);
+  g.fillRect(x + 22, y - 2, 8, 26);
+  g.fillStyle = '#f3ead6';
+  g.fillRect(x - 2, y - 2, 24, 26);
+  g.fillStyle = '#2b4a63';
+  g.fillRect(x + 1, y + 1, 8, 9);
+  g.fillRect(x + 11, y + 1, 8, 9);
+  g.fillRect(x + 1, y + 12, 8, 9);
+  g.fillRect(x + 11, y + 12, 8, 9);
+  g.fillStyle = '#6b3f22';
+  g.fillRect(x - 6, y + 24, 32, 5);
+  g.fillStyle = '#e0242c';
+  for (let i = 0; i < 6; i++) {
+    g.beginPath();
+    g.arc(x - 3 + i * 5.2, y + 23, 2.6, 0, Math.PI * 2);
+    g.fill();
+  }
+}
+
+// ---------- moving scenery ----------
+const CLOUDS = [{x: 80, y: 60, s: 1.1, v: 0.006}, {x: 420, y: 40, s: 0.8, v: 0.004}, {x: 640, y: 120, s: 0.6, v: 0.008}, {x: 260, y: 150, s: 0.5, v: 0.005}];
+
+function clouds(t) {
+  CLOUDS.forEach(c => {
+    const x = (c.x + t * c.v) % (W + 240) - 120;
+    ctx.save();
+    ctx.translate(x, c.y);
+    ctx.scale(c.s, c.s);
+    ctx.fillStyle = 'rgba(255,255,255,.9)';
+    [[0, 0, 30], [32, -12, 34], [66, 0, 28], [30, 10, 30], [-26, 8, 20]].forEach(([cx, cy, r]) => {
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.restore();
+  });
+}
+
+function shimmer(t) {
+  ctx.strokeStyle = 'rgba(255,255,255,.45)';
+  ctx.lineWidth = 1.5;
+  for (let i = 0; i < 14; i++) {
+    const x = (i * 97 + t * 0.012 * (1 + (i % 3))) % (W + 60) - 30, y = 310 + (i % 5) * 9;
+    if (x < 280) {
+      continue;
+    }
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + 18 + (i % 4) * 6, y);
+    ctx.stroke();
+  }
+}
+
+function flag(t) {
+  const poleX = 300, top = 268, size = 58, strips = 29, stripWidth = size / strips;
+  ctx.fillStyle = '#d8d8d8';
+  ctx.fillRect(poleX - 2, top - 6, 4, 162);
+  ctx.fillStyle = '#d9b64a';
+  ctx.beginPath();
+  ctx.arc(poleX, top - 8, 4, 0, Math.PI * 2);
+  ctx.fill();
+  // The Swiss cross on a 32 x 32 grid: arms 6 wide, 20 long.
+  const whiteSpan = u => {
+    if (u >= 13 / 32 && u <= 19 / 32) {
+      return [6 / 32, 26 / 32];
+    }
+    if (u >= 6 / 32 && u <= 26 / 32) {
+      return [13 / 32, 19 / 32];
+    }
+    return null;
+  };
+  for (let i = 0; i < strips; i++) {
+    const u = i / strips, x = poleX + 2 + u * size;
+    const phase = t / 260 - u * 6;
+    const y = top + Math.sin(phase) * 6 * u;
+    ctx.fillStyle = '#d52b1e';
+    ctx.fillRect(x, y, stripWidth + 0.6, size);
+    const span = whiteSpan(u + 0.5 / strips);
+    if (span) {
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(x, y + span[0] * size, stripWidth + 0.6, (span[1] - span[0]) * size);
+    }
+    ctx.fillStyle = `rgba(0,0,0,${0.18 * (1 + Math.cos(phase)) / 2})`;
+    ctx.fillRect(x, y, stripWidth + 0.6, size);
+  }
+}
+
+function cowLeg(top, knee, foot, widths, color) {
+  const [upper, middle, lower] = widths;
   ctx.fillStyle = color;
   ctx.beginPath();
-  points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.moveTo(top[0] - upper, top[1]);
+  ctx.quadraticCurveTo(knee[0] - middle - 3, knee[1] - 8, knee[0] - middle, knee[1]);
+  ctx.lineTo(foot[0] - lower, foot[1]);
+  ctx.lineTo(foot[0] + lower, foot[1]);
+  ctx.lineTo(knee[0] + middle, knee[1]);
+  ctx.quadraticCurveTo(knee[0] + middle + 3, knee[1] - 8, top[0] + upper, top[1]);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#2a2018';
+  ctx.beginPath();
+  ctx.moveTo(foot[0] - lower - 1, foot[1]);
+  ctx.lineTo(foot[0] + lower + 1, foot[1]);
+  ctx.lineTo(foot[0] + lower + 3, foot[1] + 7);
+  ctx.lineTo(foot[0] - lower - 1, foot[1] + 7);
   ctx.closePath();
   ctx.fill();
 }
 
-function scenery(t) {
-  const sky = ctx.createLinearGradient(0, 0, 0, 320);
-  sky.addColorStop(0, '#5fb4ea');
-  sky.addColorStop(1, '#d6effa');
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, W, H);
-
-  const halo = ctx.createRadialGradient(805, 85, 20, 805, 85, 110);
-  halo.addColorStop(0, 'rgba(255,240,150,.9)');
-  halo.addColorStop(1, 'rgba(255,240,150,0)');
-  ctx.fillStyle = halo;
-  ctx.fillRect(690, 0, 230, 200);
-  ctx.fillStyle = '#ffe066';
-  ctx.beginPath();
-  ctx.arc(805, 85, 38, 0, Math.PI * 2);
-  ctx.fill();
-
-  poly([[0, 300], [90, 170], [170, 230], [290, 95], [380, 200], [470, 140], [560, 230], [660, 110], [760, 210], [860, 150], [960, 240], [960, 310], [0, 310]], '#8ea9c4');
-  poly([[255, 135], [290, 95], [325, 135], [305, 128], [290, 140], [272, 128]], '#fff');
-  poly([[628, 150], [660, 110], [692, 150], [672, 142], [660, 154], [646, 142]], '#fff');
-  poly([[835, 178], [860, 150], [885, 176], [868, 172], [858, 180]], '#fff');
-  poly([[0, 310], [120, 240], [230, 290], [340, 230], [450, 300], [600, 250], [720, 300], [850, 245], [960, 290], [960, 320], [0, 320]], '#5f8a62');
-
-  ctx.fillStyle = '#3f8fc4';
-  ctx.fillRect(0, 300, W, 44);
-  ctx.strokeStyle = 'rgba(255,255,255,.55)';
-  ctx.lineWidth = 2;
-  for (let i = 0; i < 9; i++) {
-    const x = (i * 137 + t * 0.01) % (W + 60) - 30;
-    ctx.beginPath();
-    ctx.moveTo(x, 312 + (i % 3) * 10);
-    ctx.lineTo(x + 34, 312 + (i % 3) * 10);
-    ctx.stroke();
-  }
-
-  const meadow = ctx.createLinearGradient(0, 334, 0, H);
-  meadow.addColorStop(0, '#7cbf4f');
-  meadow.addColorStop(1, '#4d9638');
-  ctx.fillStyle = meadow;
-  ctx.beginPath();
-  ctx.moveTo(0, 344);
-  ctx.quadraticCurveTo(W / 2, 326, W, 344);
-  ctx.lineTo(W, H);
-  ctx.lineTo(0, H);
-  ctx.fill();
-
-  chalet(118, 372);
-  flag(60, 420, t);
-  cow(800, 418, t);
-
-  ctx.fillStyle = '#c9a466';
-  ctx.beginPath();
-  ctx.ellipse(W / 2, GROUND + 10, 338, 58, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#e9c88e';
-  ctx.beginPath();
-  ctx.ellipse(W / 2, GROUND + 6, 330, 52, 0, 0, Math.PI * 2);
-  ctx.fill();
-  speckles.forEach(s => {
-    ctx.fillStyle = s.c;
-    ctx.fillRect(s.x, s.y, 2, 2);
-  });
-}
-
-function chalet(x, y) {
-  ctx.fillStyle = '#8a5a32';
-  ctx.fillRect(x - 38, y - 40, 76, 40);
-  poly([[x - 50, y - 38], [x, y - 72], [x + 50, y - 38]], '#5b3a22');
-  ctx.fillStyle = '#f6e7c8';
-  ctx.fillRect(x - 26, y - 30, 14, 12);
-  ctx.fillRect(x + 12, y - 30, 14, 12);
-  ctx.fillStyle = '#c8102e';
-  ctx.fillRect(x - 28, y - 18, 18, 4);
-  ctx.fillRect(x + 10, y - 18, 18, 4);
-  ctx.fillStyle = '#4a2e1a';
-  ctx.fillRect(x - 6, y - 22, 12, 22);
-}
-
-function flag(x, y, t) {
-  ctx.fillStyle = '#ddd';
-  ctx.fillRect(x - 2, y - 120, 4, 120);
-  const wave = Math.sin(t / 300) * 3;
-  ctx.fillStyle = '#d52b1e';
-  ctx.beginPath();
-  ctx.moveTo(x + 2, y - 118);
-  ctx.quadraticCurveTo(x + 24, y - 118 + wave, x + 46, y - 118);
-  ctx.lineTo(x + 46, y - 74);
-  ctx.quadraticCurveTo(x + 24, y - 74 + wave, x + 2, y - 74);
-  ctx.fill();
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(x + 20, y - 110, 6, 28);
-  ctx.fillRect(x + 10, y - 99, 26, 6);
-}
-
-function cow(x, y, t) {
+function cow(t) {
   ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(-1, 1);
-  const tail = Math.sin(t / 400) * 6;
-  ctx.strokeStyle = '#efe9dc';
-  ctx.lineWidth = 4;
+  ctx.translate(868, 414);
+  ctx.scale(-0.8, 0.8);
+  ctx.fillStyle = 'rgba(30,50,20,.3)';
   ctx.beginPath();
-  ctx.moveTo(-54, -58);
-  ctx.quadraticCurveTo(-66, -40, -62 + tail, -18);
-  ctx.stroke();
-  ctx.fillStyle = '#5a3a22';
-  ctx.beginPath();
-  ctx.arc(-62 + tail, -16, 5, 0, Math.PI * 2);
+  ctx.ellipse(4, 0, 92, 9, 0, 0, Math.PI * 2);
   ctx.fill();
-  [[-42, '#e2dccd'], [26, '#e2dccd'], [-28, '#f4f1ea'], [40, '#f4f1ea']].forEach(([lx, c]) => {
-    ctx.fillStyle = c;
-    ctx.fillRect(lx, -38, 11, 36);
-    ctx.fillStyle = '#3b2a1e';
-    ctx.fillRect(lx, -6, 11, 6);
-  });
-  ctx.fillStyle = '#f4f1ea';
-  ctx.beginPath();
-  ctx.ellipse(0, -54, 58, 28, 0, 0, Math.PI * 2);
-  ctx.fill();
+
+  cowLeg([-52, -62], [-62, -30], [-54, -7], [12, 6, 5], '#d3c9b8');
+  cowLeg([44, -60], [46, -30], [46, -7], [9, 5.5, 4.5], '#d3c9b8');
+
+  const body = new Path2D();
+  body.moveTo(-74, -100);
+  body.bezierCurveTo(-60, -110, -30, -104, 0, -104);
+  body.bezierCurveTo(24, -104, 36, -112, 50, -110);
+  body.bezierCurveTo(62, -106, 68, -84, 64, -66);
+  body.bezierCurveTo(60, -54, 48, -50, 36, -50);
+  body.bezierCurveTo(10, -46, -20, -46, -40, -50);
+  body.bezierCurveTo(-62, -54, -80, -66, -80, -84);
+  body.closePath();
+  const neck = new Path2D();
+  neck.moveTo(38, -108);
+  neck.quadraticCurveTo(62, -116, 80, -112);
+  neck.lineTo(88, -96);
+  neck.quadraticCurveTo(82, -72, 62, -60);
+  neck.lineTo(46, -76);
+  neck.closePath();
+  const hide = ctx.createLinearGradient(0, -114, 0, -46);
+  hide.addColorStop(0, '#fdfaf3');
+  hide.addColorStop(1, '#d8cfbf');
+  ctx.fillStyle = hide;
+  ctx.fill(neck);
+  ctx.fill(body);
   ctx.save();
-  ctx.clip();
-  ctx.fillStyle = '#7a4a2a';
-  [[-28, -66, 20, 14], [18, -44, 18, 12], [34, -70, 14, 10]].forEach(([px, py, rx, ry]) => {
+  ctx.clip(body);
+  ctx.fillStyle = '#9a4d22';
+  [[-50, -92, 30, 18, 0.3], [6, -98, 24, 14, -0.2], [36, -76, 18, 16, 0.6], [-14, -60, 16, 8, 0]].forEach(([px, py, rx, ry, r]) => {
     ctx.beginPath();
-    ctx.ellipse(px, py, rx, ry, 0.3, 0, Math.PI * 2);
+    ctx.ellipse(px, py, rx, ry, r, 0, Math.PI * 2);
     ctx.fill();
   });
+  ctx.fillStyle = 'rgba(60,40,20,.12)';
+  ctx.fillRect(-90, -62, 180, 20);
+  ctx.fillStyle = 'rgba(255,255,255,.35)';
+  ctx.beginPath();
+  ctx.ellipse(-56, -104, 10, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
   ctx.restore();
-  ctx.fillStyle = '#f2b6b6';
+  ctx.save();
+  ctx.clip(neck);
+  ctx.fillStyle = '#9a4d22';
   ctx.beginPath();
-  ctx.ellipse(-8, -27, 11, 6, 0, 0, Math.PI * 2);
+  ctx.ellipse(50, -96, 14, 12, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#f4f1ea';
+  ctx.restore();
+
+  ctx.fillStyle = '#eab0a4';
   ctx.beginPath();
-  ctx.moveTo(44, -70);
-  ctx.quadraticCurveTo(70, -60, 74, -30);
-  ctx.lineTo(56, -30);
-  ctx.quadraticCurveTo(50, -50, 40, -48);
+  ctx.ellipse(-28, -46, 11, 7, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#7a4a2a';
+  cowLeg([-40, -60], [-50, -30], [-42, -7], [13, 6.5, 5], '#f3ede2');
+  cowLeg([36, -58], [38, -30], [38, -7], [10, 6, 4.5], '#f3ede2');
+
+  const swing = Math.sin(t / 500) * 7;
+  ctx.strokeStyle = '#efe7d8';
+  ctx.lineWidth = 3.5;
   ctx.beginPath();
-  ctx.ellipse(70, -22, 15, 20, 0.2, 0, Math.PI * 2);
+  ctx.moveTo(-77, -98);
+  ctx.bezierCurveTo(-86, -82, -84 + swing / 2, -56, -82 + swing, -34);
+  ctx.stroke();
+  ctx.fillStyle = '#7a3e1c';
+  ctx.beginPath();
+  ctx.ellipse(-82 + swing, -30, 4.5, 9, swing / 40, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#f2b6b6';
+
+  const head = new Path2D();
+  head.moveTo(76, -118);
+  head.quadraticCurveTo(90, -126, 99, -116);
+  head.lineTo(113, -88);
+  head.quadraticCurveTo(117, -75, 108, -73);
+  head.quadraticCurveTo(98, -71, 94, -80);
+  head.quadraticCurveTo(86, -90, 80, -100);
+  head.closePath();
+  const face = ctx.createLinearGradient(76, -120, 112, -74);
+  face.addColorStop(0, '#fbf7ef');
+  face.addColorStop(1, '#e6ddcc');
+  ctx.fillStyle = face;
+  ctx.fill(head);
+  const chew = Math.sin(t / 200) * 1;
+  ctx.fillStyle = '#e8a99c';
   ctx.beginPath();
-  ctx.ellipse(74, -6, 11, 8, 0, 0, Math.PI * 2);
+  ctx.ellipse(109, -79 + chew, 7.5, 6, -0.3, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#e8e0c8';
+  ctx.fillStyle = '#5a3530';
   ctx.beginPath();
-  ctx.moveTo(62, -38);
-  ctx.quadraticCurveTo(52, -50, 56, -54);
-  ctx.lineTo(64, -40);
+  ctx.ellipse(112, -82 + chew, 1.6, 2.4, -0.3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#9a4d22';
+  ctx.beginPath();
+  ctx.ellipse(93, -106, 6, 5, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = '#1c1410';
   ctx.beginPath();
-  ctx.arc(76, -24, 2.5, 0, Math.PI * 2);
+  ctx.arc(94, -106, 2.2, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = '#8a1a1a';
+  const flick = Math.max(0, Math.sin(t / 900)) ** 8 * 0.5;
+  ctx.fillStyle = '#9a4d22';
+  ctx.beginPath();
+  ctx.ellipse(76, -110, 11, 4.5, -0.25 - flick, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#efe3c4';
   ctx.lineWidth = 4;
+  ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(56, -44);
-  ctx.lineTo(60, -26);
+  ctx.moveTo(85, -120);
+  ctx.quadraticCurveTo(86, -132, 96, -134);
   ctx.stroke();
-  ctx.fillStyle = '#e0b030';
-  const swing = Math.sin(t / 250) * 2;
+
+  ctx.strokeStyle = '#4a2412';
+  ctx.lineWidth = 5;
   ctx.beginPath();
-  ctx.moveTo(56 + swing, -26);
-  ctx.lineTo(66 + swing, -26);
-  ctx.lineTo(68 + swing, -12);
-  ctx.lineTo(54 + swing, -12);
+  ctx.moveTo(72, -112);
+  ctx.quadraticCurveTo(90, -96, 80, -74);
+  ctx.stroke();
+  const ring = Math.sin(t / 320) * 0.08;
+  ctx.save();
+  ctx.translate(80, -74);
+  ctx.rotate(ring);
+  const brass = ctx.createLinearGradient(-11, 0, 11, 0);
+  brass.addColorStop(0, '#f6d870');
+  brass.addColorStop(0.5, '#d4a83a');
+  brass.addColorStop(1, '#8f6a1a');
+  ctx.fillStyle = brass;
+  ctx.beginPath();
+  ctx.moveTo(-6, 0);
+  ctx.lineTo(6, 0);
+  ctx.quadraticCurveTo(9, 10, 12, 20);
+  ctx.lineTo(-12, 20);
+  ctx.quadraticCurveTo(-9, 10, -6, 0);
+  ctx.closePath();
   ctx.fill();
+  ctx.fillStyle = '#5a4210';
+  ctx.beginPath();
+  ctx.arc(0, 21, 2.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
   ctx.restore();
 }
 
+// ---------- crowd ----------
+const CROWD = [
+  {x: 172, y: 432, shirt: '#9cc8e8', hat: '#3a2a1a', skin: '#f0c39a', cheer: 'wave'},
+  {x: 202, y: 427, shirt: '#c8102e', hat: null, skin: '#e8b48a', hair: '#e0c068', cheer: 'clap'},
+  {x: 232, y: 433, shirt: '#f2f2ea', hat: '#2f6b3a', skin: '#d9a57c', cheer: 'fist'},
+  {x: 262, y: 428, shirt: '#3d5a80', hat: null, skin: '#f0c39a', hair: '#5a3a22', cheer: 'clap'},
+  {x: 290, y: 434, shirt: '#e9c46a', hat: '#c8102e', skin: '#c98d68', cheer: 'wave'},
+  {x: 632, y: 433, shirt: '#2f6b3a', hat: null, skin: '#f0c39a', hair: '#2a1d14', cheer: 'fist'},
+  {x: 662, y: 427, shirt: '#9cc8e8', hat: '#3a2a1a', skin: '#e8b48a', cheer: 'clap'},
+  {x: 692, y: 432, shirt: '#c8102e', hat: null, skin: '#d9a57c', hair: '#7a4a2a', cheer: 'wave'},
+  {x: 722, y: 428, shirt: '#f2f2ea', hat: '#8a0c20', skin: '#f0c39a', cheer: 'fist'},
+  {x: 752, y: 434, shirt: '#5c4a7a', hat: null, skin: '#c98d68', hair: '#2a1d14', cheer: 'clap'}
+];
+let cheerUntil = 0;
+
+// Hands for one spectator: arms down, or one of three cheers (wave, clap, fist pump), or both arms up after a big moment.
+function crowdHands(person, i, now, mode) {
+  if (mode === 'jump') {
+    return [[-25, -156], [25, -156]];
+  }
+  if (mode === 'rest') {
+    return [[-18, -68], [18, -68]];
+  }
+  if (person.cheer === 'wave') {
+    return [[-18, -68], [24 + Math.sin(now / 140 + i) * 10, -154]];
+  }
+  if (person.cheer === 'clap') {
+    const open = Math.abs(Math.sin(now / 95 + i)) * 9;
+    return [[-3 - open, -100], [3 + open, -100]];
+  }
+  return [[-18, -68], [20, -150 + Math.abs(Math.sin(now / 150 + i)) * 26]];
+}
+
+function crowd(now) {
+  const fighting = !!(S && S.running);
+  const bigMoment = now < cheerUntil || !!(S && S.over && S.over !== 'draw');
+  CROWD.forEach((person, i) => {
+    const active = fighting && Math.sin(now / (1100 + i * 130) + i * 1.7) > 0.1;
+    const mode = bigMoment ? 'jump' : (active ? 'cheer' : 'rest');
+    const hop = reduced ? 0 : (mode === 'jump' ? Math.abs(Math.sin(now / 120 + i)) * 8 : Math.sin(now / 700 + i));
+    const hands = reduced && mode !== 'rest' ? [[-25, -156], [25, -156]] : crowdHands(person, i, now, mode);
+    ctx.save();
+    ctx.translate(person.x, person.y - hop);
+    ctx.scale(0.62, 0.62);
+    segment([[-6, -60], [-8, -2]], 12, '#2b2b33');
+    segment([[6, -60], [8, -2]], 12, '#2b2b33');
+    ctx.fillStyle = person.shirt;
+    ctx.beginPath();
+    ctx.roundRect(-17, -120, 34, 64, 10);
+    ctx.fill();
+    segment([[-13, -108], hands[0]], 9, person.shirt);
+    segment([[13, -108], hands[1]], 9, person.shirt);
+    dot(hands[0][0], hands[0][1], 5, person.skin);
+    dot(hands[1][0], hands[1][1], 5, person.skin);
+    dot(0, -136, 13, person.skin);
+    if (person.hat) {
+      ctx.fillStyle = person.hat;
+      ctx.fillRect(-18, -148, 36, 5);
+      ctx.fillRect(-11, -162, 22, 15);
+    } else {
+      ctx.fillStyle = person.hair;
+      ctx.beginPath();
+      ctx.arc(0, -139, 13.5, Math.PI, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  });
+}
+
+// ---------- wrestlers ----------
+const JUTE = '#c9a66b', JUTE_DARK = '#a5844d', ARM = 40;
 const LOOKS = {
-  you: {shirt: '#9cc8e8', pattern: '#fff', pants: '#2b2b33', skin: '#f0c39a', hair: '#5a3a22'},
-  him: {shirt: '#f7f7f2', pattern: null, pants: '#f7f7f2', skin: '#e8b48a', hair: '#2a1d14'}
+  you: {shirt: '#9cc8e8', shade: '#78a6cc', pattern: '#fff', pants: '#2b2b33', pantsShade: '#1d1d24', skin: '#f0c39a', skinShade: '#d9a57c', hair: '#5a3a22'},
+  kari: {shirt: '#f7f7f2', shade: '#d6d6cf', pattern: null, pants: '#eeeee8', pantsShade: '#cfcfc8', skin: '#e8b48a', skinShade: '#cc9670', hair: '#2a1d14'}
 };
 
-function limb(x1, y1, x2, y2, width, color) {
+function segment(points, width, color) {
   ctx.strokeStyle = color;
   ctx.lineWidth = width;
   ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
   ctx.beginPath();
-  ctx.moveTo(x1, y1);
-  ctx.lineTo(x2, y2);
+  points.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
   ctx.stroke();
+}
+
+function dot(px, py, r, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(px, py, r, 0, Math.PI * 2);
+  ctx.fill();
 }
 
 function wrestler(x, dir, look, pose) {
   ctx.save();
-  ctx.translate(x, GROUND - pose.lift);
+  ctx.translate(x, GROUND - pose.lift + pose.sink);
   ctx.scale(dir, 1);
   ctx.rotate(-pose.fall * Math.PI / 2);
-  limb(-6, -76, -26 - pose.step, -4, 16, look.pants);
-  limb(6, -76, 24 + pose.step, -4, 16, look.pants);
+  if (pose.flash) {
+    ctx.shadowColor = `rgba(255,30,30,${pose.flash})`;
+    ctx.shadowBlur = 24;
+  }
+  const s = pose.step, kick = pose.kick, k = pose.kneel, floor = -pose.sink;
+  const mix = (a, b) => a + (b - a) * k;
+  const backKnee = [mix(-30, -20), mix(-44, floor - 8)], backFoot = [mix(-38, -64), mix(-9, floor - 9)];
+  const frontKnee = [mix(28 + s * 0.5 + kick * 10, 40), mix(-46 - kick * 18, floor - 46)];
+  const frontFoot = [mix(32 + s + kick * 26, 36), mix(-9 - kick * 20, floor - 9)];
+  segment([[-8, -84], backKnee, backFoot], 17, look.pantsShade);
+  segment([[8, -84], frontKnee, frontFoot], 17, look.pants);
   ctx.fillStyle = '#2a1d14';
-  ctx.fillRect(-36 - pose.step, -8, 20, 8);
-  ctx.fillRect(18 + pose.step, -8, 20, 8);
-  ctx.fillStyle = '#c8a46a';
-  ctx.fillRect(-25, -98, 50, 30);
-  ctx.fillStyle = '#a8864e';
-  ctx.fillRect(-25, -72, 50, 5);
-  ctx.fillRect(-25, -98, 50, 4);
+  ctx.beginPath();
+  ctx.roundRect(backFoot[0] - 12, backFoot[1] - 2, 26, 11, 5);
+  ctx.roundRect(frontFoot[0] - 8, frontFoot[1] - 2, 26, 11, 5);
+  ctx.fill();
+  segment([[-6, -90], [-19, -64]], 25, JUTE_DARK);
+  segment([[6, -90], [19 + s * 0.2, -64]], 25, JUTE);
+  segment([[-30, -60], [-9, -66]], 5, JUTE_DARK);
+  segment([[9, -66], [31 + s * 0.2, -61]], 5, JUTE_DARK);
+  ctx.fillStyle = JUTE;
+  ctx.beginPath();
+  ctx.roundRect(-25, -108, 50, 28, 9);
+  ctx.fill();
+  ctx.fillStyle = JUTE_DARK;
+  ctx.fillRect(-25, -108, 50, 6);
 
   ctx.save();
-  ctx.translate(0, -94);
+  ctx.translate(0, -100);
   ctx.rotate(pose.bend);
-  ctx.fillStyle = look.shirt;
+  const shirt = ctx.createLinearGradient(-22, 0, 22, 0);
+  shirt.addColorStop(0, look.shade);
+  shirt.addColorStop(1, look.shirt);
+  ctx.fillStyle = shirt;
   ctx.beginPath();
-  ctx.roundRect(-21, -72, 42, 76, 12);
+  ctx.moveTo(-18, 4);
+  ctx.lineTo(-22, -54);
+  ctx.quadraticCurveTo(-22, -74, 0, -74);
+  ctx.quadraticCurveTo(24, -74, 23, -54);
+  ctx.lineTo(18, 4);
+  ctx.closePath();
   ctx.fill();
+  ctx.shadowBlur = 0;
   if (look.pattern) {
-    ctx.fillStyle = look.pattern;
     for (let row = 0; row < 4; row++) {
       for (let col = 0; col < 3; col++) {
-        ctx.beginPath();
-        ctx.arc(-12 + col * 12, -60 + row * 16, 2.5, 0, Math.PI * 2);
-        ctx.fill();
+        dot(-11 + col * 11, -60 + row * 15, 2.3, look.pattern);
       }
     }
   }
   ctx.fillStyle = look.skin;
-  ctx.beginPath();
-  ctx.arc(8, -88, 16, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.fillRect(3, -84, 11, 12);
+  dot(10, -92, 15, look.skin);
+  dot(3, -92, 4, look.skinShade);
+  dot(24, -90, 3.5, look.skin);
   ctx.fillStyle = look.hair;
   ctx.beginPath();
-  ctx.arc(6, -92, 16, Math.PI * 1.05, Math.PI * 1.95);
+  ctx.arc(9, -95, 15.5, Math.PI * 1.02, Math.PI * 1.98);
+  ctx.closePath();
   ctx.fill();
-  if (pose.cheer) {
-    limb(8, -62, 26, -128, 12, look.shirt);
-    limb(-4, -62, -18, -128, 12, look.shirt);
-    ctx.fillStyle = look.skin;
-    ctx.beginPath();
-    ctx.arc(26, -132, 7, 0, Math.PI * 2);
-    ctx.arc(-18, -132, 7, 0, Math.PI * 2);
-    ctx.fill();
-  } else {
-    limb(10, -60, 70, -10, 12, look.shirt);
-    ctx.fillStyle = look.skin;
-    ctx.beginPath();
-    ctx.arc(72, -8, 7, 0, Math.PI * 2);
-    ctx.fill();
-  }
+  segment([[14, -97], [21, -96]], 2, look.hair);
+  dot(18, -92, 1.6, '#1c1410');
   ctx.restore();
   ctx.restore();
 }
 
-function poses(now) {
-  const you = {bend: 0.78, lift: 0, fall: 0, step: 0, cheer: false};
-  const him = {bend: 0.78, lift: 0, fall: 0, step: 0, cheer: false};
-  if (S.over === 'draw') {
-    you.bend = him.bend = 0.2;
-    return {you, him};
+function frames(x, dir, pose) {
+  const base = new DOMMatrix().translate(x, GROUND - pose.lift + pose.sink).scale(dir, 1).rotate(-pose.fall * 90);
+  return {base, torso: base.translate(0, -100).rotate(pose.bend * 180 / Math.PI)};
+}
+
+function at(matrix, px, py) {
+  const point = matrix.transformPoint(new DOMPoint(px, py));
+  return [point.x, point.y];
+}
+
+// Two-bone arm from shoulder to hand. Past its reach the arm stretches, so the grip never lets go.
+function arm(shoulder, hand, elbowUp, upperColor, lowerColor) {
+  const dx = hand[0] - shoulder[0], dy = hand[1] - shoulder[1];
+  const distance = Math.max(1, Math.hypot(dx, dy));
+  const stretch = Math.max(1, distance / (ARM * 2 - 1));
+  const bone = ARM * stretch, ux = dx / distance, uy = dy / distance;
+  const angle = Math.acos(Math.min(1, distance / (2 * bone)));
+  const elbows = [1, -1].map(sign => [
+    shoulder[0] + bone * (ux * Math.cos(sign * angle) - uy * Math.sin(sign * angle)),
+    shoulder[1] + bone * (ux * Math.sin(sign * angle) + uy * Math.cos(sign * angle))
+  ]);
+  const elbow = (elbows[0][1] < elbows[1][1]) === elbowUp ? elbows[0] : elbows[1];
+  segment([shoulder, elbow], 12, upperColor);
+  segment([elbow, hand], 10, lowerColor);
+  dot(hand[0], hand[1], 6.5, lowerColor);
+}
+
+// Schwingen grip: one hand on the belt of the opponent's shorts, over his back; the other on the rolled cuff of his leg.
+function arms(own, other, dir, look, pose, which) {
+  const shoulder = which === 'near' ? at(own.torso, 10, -62) : at(own.torso, 2, -58);
+  let hand;
+  if (pose.cheer) {
+    hand = at(own.torso, which === 'near' ? 30 : -16, -150);
+  } else if (pose.fall > 0.3) {
+    hand = at(own.torso, which === 'near' ? 40 : -30, -120);
+  } else {
+    hand = which === 'near' ? at(other.base, -8, -104) : at(other.base, 24, -70);
   }
-  const k = anim ? clamp((now - anim.t0) / anim.dur, 0, 1) : 1;
-  if (anim && anim.kind === 'clash') {
-    const pulse = Math.sin(Math.PI * k);
-    const [winner, loser] = anim.winner > 0 ? [you, him] : [him, you];
-    if (anim.winner) {
-      winner.bend += 0.18 * pulse;
-      winner.step = 8 * pulse;
-      loser.lift = (anim.big ? 26 : 10) * pulse;
-      loser.bend -= 0.25 * pulse;
+  const near = which === 'near';
+  arm(shoulder, hand, near && !pose.cheer, near ? look.shirt : look.shade, near ? look.skin : look.skinShade);
+}
+
+function headPosition(x, dir, pose) {
+  const b = pose.bend;
+  return {x: x + dir * (10 * Math.cos(b) + 92 * Math.sin(b)), y: GROUND - pose.lift - 100 - (92 * Math.cos(b) - 10 * Math.sin(b))};
+}
+
+function poses(now) {
+  const breath = reduced ? 0 : Math.sin(now / 900) * 0.03;
+  const you = {bend: 0.78 + breath, lift: 0, fall: 0, step: reduced ? 0 : Math.sin(now / 420) * 2, kick: 0, cheer: false, flash: 0, kneel: 0, sink: 0, shift: 0};
+  const kari = {bend: 0.78 - breath, lift: 0, fall: 0, step: reduced ? 0 : Math.sin(now / 470 + 1) * 2, kick: 0, cheer: false, flash: 0, kneel: 0, sink: 0, shift: 0};
+  if (!S) {
+    return {you, kari};
+  }
+  if (S.running && S.phase === 'windup') {
+    const k = Math.min(1, (now - S.phaseStart) / S.windup);
+    if (attackSide(now) === 'high') {
+      kari.bend -= 0.22 * k;
+      you.lift = 6 * k;
+      you.bend -= 0.08 * k;
+    } else {
+      kari.bend += 0.12 * k;
+      kari.kick = k;
+    }
+    kari.flash = 0.6 + 0.4 * Math.sin(now / 40);
+  }
+  if (S.running && S.phase === 'dizzy') {
+    kari.bend = 0.45;
+  }
+  if (anim && anim.kind !== 'throw') {
+    const pulse = Math.sin(Math.PI * Math.min(1, (now - anim.t0) / anim.dur));
+    if (anim.kind === 'strike') {
+      kari.bend -= 0.25 * pulse;
+      kari.step = 8 * pulse;
+      you.lift = 24 * pulse;
+      you.bend -= 0.2 * pulse;
+    } else if (anim.kind === 'hit') {
+      you.bend -= 0.25 * pulse;
+      you.step = 8 * pulse;
+      kari.lift = 26 * pulse;
+      kari.bend -= 0.2 * pulse;
     } else {
       you.bend += 0.08 * pulse;
-      him.bend += 0.08 * pulse;
     }
   }
-  if (S.over === 'win' || S.over === 'loss') {
-    const thrown = anim && anim.kind === 'throw' ? k : 1;
-    const [winner, loser] = S.over === 'win' ? [you, him] : [him, you];
+  if (S.over === 'draw') {
+    you.bend = 0.2;
+    kari.bend = 0.2;
+  } else if (S.over) {
+    const thrown = anim && anim.kind === 'throw' ? Math.min(1, (now - anim.t0) / anim.dur) : 1;
+    const [winner, loser] = S.over === 'win' ? [you, kari] : [kari, you];
+    // The winner keeps both grips and follows him down, kneeling over his chest in the middle of the ring.
+    const throwSide = S.over === 'win' ? 1 : -1;
+    const [winnerBase, loserBase] = S.over === 'win' ? [posX(-1), posX(1)] : [posX(1), posX(-1)];
     loser.fall = thrown;
-    loser.lift = Math.sin(Math.PI * thrown) * 40;
-    winner.bend = 0.78 * (1 - thrown);
-    winner.cheer = thrown > 0.85;
+    loser.bend = 0.78 * (1 - thrown);
+    loser.lift = Math.sin(Math.PI * thrown) * 60 + 20 * thrown;
+    loser.shift = (W / 2 - throwSide * 80 - loserBase) * thrown;
+    winner.bend = 0.78 + 0.5 * thrown;
+    winner.kneel = thrown;
+    winner.sink = 38 * thrown;
+    winner.shift = (W / 2 - throwSide * 10 - winnerBase) * thrown;
   }
-  return {you, him};
+  return {you, kari};
+}
+
+function signs(now, kari) {
+  if (!S || !S.running) {
+    return;
+  }
+  const head = headPosition(posX(1), -1, kari);
+  if (S.phase === 'windup') {
+    const name = t(attackSide(now) === 'high' ? 'throwHigh' : 'throwLow');
+    ctx.font = "400 20px 'Archivo Black', Impact, sans-serif";
+    const width = ctx.measureText(name).width + 22;
+    ctx.fillStyle = '#e0242c';
+    ctx.beginPath();
+    ctx.roundRect(head.x - width / 2, head.y - 62, width, 32, 16);
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(name, head.x, head.y - 45);
+    const target = attackSide(now) === 'high' ? {x: posX(-1) + 44, y: GROUND - 160} : {x: posX(-1) + 30, y: GROUND - 42};
+    const pulse = 1 + 0.15 * Math.sin(now / 60);
+    ctx.strokeStyle = '#ff2a2a';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(target.x, target.y, 20 * pulse, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,.9)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(target.x, target.y, 26 * pulse, 0, Math.PI * 2);
+    ctx.stroke();
+  } else if (S.phase === 'dizzy') {
+    for (let i = 0; i < 3; i++) {
+      const a = now / 180 + i * 2.1;
+      star(head.x + Math.cos(a) * 24, head.y - 26 + Math.sin(a) * 6);
+    }
+  }
+}
+
+function star(x, y) {
+  ctx.fillStyle = '#ffd84d';
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 ? 3 : 7, a = i * Math.PI / 5 - Math.PI / 2;
+    ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+  }
+  ctx.fill();
+}
+
+function drawPopups(now) {
+  popups = popups.filter(p => now - p.t0 < 800);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = "400 26px 'Archivo Black', Impact, sans-serif";
+  popups.forEach(p => {
+    const k = (now - p.t0) / 800;
+    ctx.globalAlpha = 1 - k;
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = 'rgba(28,20,16,.8)';
+    ctx.strokeText(p.text, p.x, p.y - k * 30);
+    ctx.fillStyle = p.color;
+    ctx.fillText(p.text, p.x, p.y - k * 30);
+  });
+  ctx.globalAlpha = 1;
 }
 
 function drawParticles() {
@@ -523,26 +1278,42 @@ function drawParticles() {
 }
 
 function frame(now) {
-  if (anim && now - anim.t0 >= anim.dur) {
-    if (anim.kind === 'clash') {
-      finishClash();
-    } else {
-      anim = null;
-      render();
-    }
+  const dt = lastTime ? Math.min(0.1, (now - lastTime) / 1000) : 0;
+  lastTime = now;
+  update(now, dt);
+  if (anim && anim.kind !== 'throw' && now - anim.t0 >= anim.dur) {
+    anim = null;
   }
-  shownBal += (S.bal - shownBal) * (reduced ? 1 : 0.12);
+  shownBal += ((S ? S.bal : 0) - shownBal) * (reduced ? 1 : 0.15);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (background) {
+    ctx.drawImage(background, 0, 0);
+  }
   const scale = cv.width / W;
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
-  scenery(now);
-  const {you, him} = poses(now);
+  clouds(now);
+  shimmer(now);
+  flag(now);
+  cow(now);
+  crowd(now);
+  const {you, kari} = poses(now);
   ctx.fillStyle = 'rgba(80,50,20,.25)';
   ctx.beginPath();
   ctx.ellipse(W / 2 + shownBal * 1.2, GROUND + 2, 120, 12, 0, 0, Math.PI * 2);
   ctx.fill();
-  wrestler(posX(1), -1, LOOKS.him, him);
-  wrestler(posX(-1), 1, LOOKS.you, you);
+  const sway = reduced ? 0 : Math.sin(now / 650) * 3;
+  const youX = posX(-1) + sway + you.shift, kariX = posX(1) + sway + kari.shift;
+  const youFrames = frames(youX, 1, you), kariFrames = frames(kariX, -1, kari);
+  arms(kariFrames, youFrames, -1, LOOKS.kari, kari, 'far');
+  wrestler(kariX, -1, LOOKS.kari, kari);
+  arms(youFrames, kariFrames, 1, LOOKS.you, you, 'far');
+  wrestler(youX, 1, LOOKS.you, you);
+  arms(kariFrames, youFrames, -1, LOOKS.kari, kari, 'near');
+  arms(youFrames, kariFrames, 1, LOOKS.you, you, 'near');
+  signs(now, kari);
   drawParticles();
+  drawPopups(now);
+  renderHud(now);
   requestAnimationFrame(frame);
 }
 
@@ -550,45 +1321,58 @@ const resizeObserver = new ResizeObserver(() => {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   cv.width = Math.round(cv.clientWidth * dpr);
   cv.height = Math.round(cv.width * H / W);
+  buildBackground();
 });
 resizeObserver.observe(cv);
 
-$('moves').innerHTML = KEYS.map((k, i) => {
-  const m = MOVES[k];
-  const detail = m.beats ? `beats ${MOVES[m.beats].name} · −${m.cost} stamina` : `+${-m.cost} stamina`;
-  return `<button type="button" data-m="${k}"><strong>${m.name}</strong><span>${m.tip}</span><span>${detail} <kbd>${i + 1}</kbd></span></button>`;
-}).join('');
-$('moves').addEventListener('click', e => {
-  const button = e.target.closest('button');
-  if (button) {
-    play(button.dataset.m);
-  }
-});
+function press(button, action) {
+  button.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    button.classList.add('down');
+    action(performance.now());
+  });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(type => button.addEventListener(type, () => button.classList.remove('down')));
+}
+press($('highButton'), now => block('high', now));
+press($('lowButton'), now => block('low', now));
+press($('attackButton'), attack);
+const KEYS = {
+  ArrowUp: now => block('high', now), w: now => block('high', now),
+  ArrowDown: now => block('low', now), s: now => block('low', now),
+  ArrowRight: attack, d: attack, ' ': attack
+};
 addEventListener('keydown', e => {
-  const index = Number(e.key) - 1;
-  if (index >= 0 && index < KEYS.length) {
-    play(KEYS[index]);
+  const action = KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+  if (e.repeat || !action || !S || !S.running) {
+    return;
   }
+  e.preventDefault();
+  action(performance.now());
 });
-$('again').addEventListener('click', () => {
-  S = fresh();
-  shownBal = 0;
-  anim = null;
-  render();
+$('startButton').addEventListener('click', start);
+$('language').addEventListener('change', () => {
+  language = $('language').value;
+  try {
+    localStorage.setItem(LANGUAGE_KEY, language);
+  } catch {
+    // Storage unavailable: the choice lasts until the page closes.
+  }
+  applyLanguage();
 });
-
-function start(saved) {
-  S = Object.assign(fresh(), saved && saved.S);
-  shownBal = S.bal;
-  render();
-  requestAnimationFrame(frame);
-}
-window.claude?.hot?.snapshot(() => ({S}));
-if (window.claude?.hot?.ready) {
-  window.claude.hot.ready(start);
-} else {
-  start(window.claude?.hot?.data ?? {});
-}
+document.querySelectorAll('[data-level]').forEach(button => {
+  button.setAttribute('aria-pressed', String(button.dataset.level === level));
+  button.addEventListener('click', () => {
+    level = button.dataset.level;
+    try {
+      localStorage.setItem(LEVEL_KEY, level);
+    } catch {
+      // Storage unavailable: the choice lasts until the page closes.
+    }
+    document.querySelectorAll('[data-level]').forEach(other => other.setAttribute('aria-pressed', String(other === button)));
+  });
+});
+applyLanguage();
+requestAnimationFrame(frame);
 }
 </script>
 </body>
