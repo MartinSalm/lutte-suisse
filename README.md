@@ -1,6 +1,6 @@
 # Lutte suisse
 
-A Swiss wrestling (Schwingen) game in the browser: throw your opponent flat on his back in the sawdust ring.
+A Swiss wrestling game in the browser (Schwingen, lutte suisse, lotta svizzera): throw your opponent flat on his back in the sawdust ring. In French, German, Italian and English, French by default; the choice is shared with the other games on helvetigames.ch.
 
 > **Status:** prototype, runs locally.
 
@@ -14,13 +14,13 @@ docker build -t lutte-suisse . && docker run --rm -p 127.0.0.1:8003:8080 lutte-s
 
 ## The game
 
-A live fight: you are the wrestler on the left, Kari the one on the right.
+A live fight: you are the wrestler on the left, Kari the one on the right. Each holds the other's Zwilchhose (culotte, pantaloni di lotta): one hand on the Gurt, the belt at the back, the other on the Gestöss, the rolled hem of the leg.
 
 | Button | Keys | When |
 |---|---|---|
-| Oben (block high) | ↑ or W | Kari flashes red and a red ring shows on your shoulders |
-| Unten (block low) | ↓ or S | Kari flashes red and a red ring shows on your knees |
-| Angriff (attack) | →, D or space | While he is dizzy, after a block. At other times it barely moves him, and during his wind-up it walks into his attack |
+| Oben / En haut / Sopra / High | ↑ or W | Kari flashes red and a red ring shows on your shoulders |
+| Unten / En bas / Sotto / Low | ↓ or S | Kari flashes red and a red ring shows on your knees |
+| Angriff / Attaque / Attacco / Attack | →, D or space | While he is dizzy, after a block. At other times it barely moves him, and during his wind-up it walks into his attack |
 
 - A block in the last third of his wind-up is perfect: he stays dizzy longer.
 - Blocking the wrong side lets his attack through. Blocking before he winds up leaves you stuck for a moment.
