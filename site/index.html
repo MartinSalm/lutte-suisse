@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Schwingen prototype</title>
+<meta name="claude:search" content="A 2D Swiss wrestling (Schwingen, lutte suisse) fighting game prototype. You play the wrestler on the left against a computer opponent on the right, reading the opponent's next move and choosing the grip that beats it, with buttons or keys 1 to 4 to throw him on his back in the sawdust ring. Alpine scene with mountains, a lake, a sun, a chalet and a grazing cow. Works on computer and phone.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--red:#c8102e;--deep:#8a0c20;--saw:#e9c88e;--ink:#1c1410}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--red);color:#fff;font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1000px;margin:0 auto;padding:16px}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:4px 16px;flex-wrap:wrap;margin-bottom:12px}
+h1{font:400 clamp(32px,6vw,48px)/1.05 'Archivo Black',Impact,sans-serif;margin:0}
+header p{margin:0;font-size:15px}
+.hud{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px;align-items:center;margin-bottom:8px;font-weight:700;font-size:14px}
+.hud .r{text-align:end}
+.bar{height:10px;border-radius:5px;background:var(--deep);overflow:hidden;margin-top:4px}
+.bar i{display:block;height:100%;background:#fff;transition:width .3s}
+.hud .r .bar i{margin-inline-start:auto}
+.gang{background:#fff;color:var(--red);border-radius:20px;padding:4px 12px;white-space:nowrap}
+.stage{position:relative;border-radius:14px;overflow:hidden;border:4px solid #fff;background:#9fd3f0;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+canvas{display:block;width:100%;aspect-ratio:16/9}
+.end{position:absolute;inset:0;display:grid;place-content:center;gap:12px;text-align:center;background:rgba(28,20,16,.55);padding:16px}
+.end[hidden]{display:none}
+.end h2{font:400 clamp(28px,5vw,44px)/1.05 'Archivo Black',Impact,sans-serif;margin:0}
+.end p{margin:0;max-width:34em}
+.meter{position:relative;height:18px;margin:14px 0 4px;border-radius:9px;background:linear-gradient(90deg,var(--deep),#fff 50%,var(--deep))}
+.meter b{position:absolute;top:-5px;width:6px;height:28px;margin-left:-3px;border-radius:3px;background:var(--ink);box-shadow:0 0 0 2px #fff;transition:left .4s}
+.ends{display:flex;justify-content:space-between;font-size:13px;opacity:.9}
+#msg{min-height:3em;margin:10px 0;font-weight:600}
+.moves{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;min-height:44px}
+.moves button{background:#fff;color:var(--ink);padding:10px 8px;text-align:center;box-shadow:0 4px 0 var(--deep)}
+.moves button:active{transform:translateY(3px);box-shadow:0 1px 0 var(--deep)}
+.moves button:disabled{opacity:.45;cursor:default;transform:none}
+.moves strong{display:block;font:400 19px/1.2 'Archivo Black',Impact,sans-serif;color:var(--red)}
+.moves span{display:block;font-size:13px;line-height:1.3}
+.moves kbd{font:600 12px Inter,sans-serif;opacity:.6}
+.end button{justify-self:center;background:#fff;color:var(--red);font-weight:700;padding:10px 22px}
+button:focus-visible{outline:3px solid #ffd84d;outline-offset:2px}
+footer{margin-top:16px;font-size:13px;opacity:.85}
+@media(max-width:600px){.moves{grid-template-columns:repeat(2,minmax(0,1fr))}.moves kbd{display:none}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>Schwingen</h1>
+<p>Throw him flat on his back in the sawdust. Prototype.</p>
+</header>
+<div class="hud">
+<div>You<div class="bar"><i id="pSt"></i></div></div>
+<div class="gang" id="gang">Exchange 1 / 12</div>
+<div class="r">Kari<div class="bar"><i id="cSt"></i></div></div>
+</div>
+<div class="stage">
+<canvas id="cv" aria-label="Two Swiss wrestlers gripping each other in a sawdust ring, with mountains, a lake and a cow behind them"></canvas>
+<div class="end" id="end" hidden>
+<h2 id="endTitle"></h2>
+<p id="endText"></p>
+<button id="again" type="button">Wrestle again</button>
+</div>
+</div>
+<div class="meter" aria-hidden="true"><b id="mark"></b></div>
+<div class="ends"><span>← You go down</span><span>He goes down →</span></div>
+<p id="msg" aria-live="polite"></p>
+<div class="moves" id="moves"></div>
+<footer>Stamina is the white bar: attacks cost it, Abwehr gives it back. Watch Kari: he always shows his next move. Pick the attack that beats it. After 12 exchanges without a throw, the fight is a draw (gestellt).</footer>
+</main>
+<script>
+{
+const MOVES = {
+  kurz: {name: 'Kurz', power: 30, cost: 24, beats: 'hufter', tip: 'Strong pull by the shorts'},
+  hufter: {name: 'Hüfter', power: 26, cost: 18, beats: 'brienzer', tip: 'Hip throw'},
+  brienzer: {name: 'Brienzer', power: 22, cost: 12, beats: 'kurz', tip: 'Quick leg hook'},
+  abwehr: {name: 'Abwehr', power: 0, cost: -18, tip: 'Block and breathe'}
+};
+const KEYS = Object.keys(MOVES);
+const MAX_EXCHANGES = 12;
+const W = 960, H = 540, GROUND = 468;
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const $ = id => document.getElementById(id);
+
+let S;
+let shownBal = 0, anim = null, particles = [];
+const speckles = Array.from({length: 260}, () => {
+  const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random());
+  return {x: W / 2 + Math.cos(a) * r * 330, y: GROUND + 6 + Math.sin(a) * r * 52, c: Math.random() < .5 ? '#d6b271' : '#f5dfb0'};
+});
+
+const TELLS = {
+  kurz: 'Kari tightens his grip on your shorts: a Kurz is coming.',
+  hufter: 'Kari turns his hip in: a Hüfter is coming.',
+  brienzer: 'Kari shifts his weight onto one leg: a Brienzer is coming.',
+  abwehr: 'Kari is out of breath and digs in to defend.'
+};
+
+function fresh() {
+  const state = {bal: 0, pSt: 100, cSt: 100, exchange: 0, last: null, over: null, next: null, msg: ''};
+  state.next = planMove(state);
+  state.msg = "Both wrestlers grip each other's shorts. " + TELLS[state.next];
+  return state;
+}
+
+function clamp(value, low, high) {
+  return Math.max(low, Math.min(high, value));
+}
+
+function strength(move, stamina) {
+  return MOVES[move].power * (0.55 + 0.45 * stamina / 100);
+}
+
+// Kari always shows his next move: reading it and picking the move that beats it wins.
+function planMove(state) {
+  const attacks = KEYS.filter(k => k !== 'abwehr' && MOVES[k].cost <= state.cSt);
+  if (state.cSt < 25 || !attacks.length) {
+    return 'abwehr';
+  }
+  return attacks[Math.floor(Math.random() * attacks.length)];
+}
+
+function resolve(p, c) {
+  const pn = MOVES[p].name, cn = MOVES[c].name;
+  let shift = 0, text;
+  if (p === 'abwehr' && c === 'abwehr') {
+    text = 'Both hold tight and catch their breath.';
+  } else if (p === 'abwehr') {
+    shift = -strength(c, S.cSt) * 0.3;
+    text = `He tries a ${cn}. You block most of it.`;
+  } else if (c === 'abwehr') {
+    shift = strength(p, S.pSt) * 0.3;
+    text = `Your ${pn} hits his guard. He blocks most of it.`;
+  } else if (p === c) {
+    shift = (strength(p, S.pSt) - strength(c, S.cSt)) * 0.5;
+    text = `Both go for the ${pn}. Shoulders lock.`;
+  } else if (MOVES[p].beats === c) {
+    shift = strength(p, S.pSt) + 8;
+    text = `Your ${pn} beats his ${cn}!`;
+  } else {
+    shift = -(strength(c, S.cSt) + 8);
+    text = `His ${cn} beats your ${pn}.`;
+  }
+  S.pSt = clamp(S.pSt - MOVES[p].cost, 0, 100);
+  S.cSt = clamp(S.cSt - MOVES[c].cost, 0, 100);
+  S.bal = clamp(S.bal + shift, -100, 100);
+  S.last = p;
+  S.exchange++;
+  S.msg = text;
+  return shift;
+}
+
+function play(move) {
+  if (anim || S.over || MOVES[move].cost > S.pSt) {
+    return;
+  }
+  const shift = resolve(move, S.next);
+  if (Math.abs(S.bal) < 100 && S.exchange < MAX_EXCHANGES) {
+    S.next = planMove(S);
+    S.msg += ' ' + TELLS[S.next];
+  }
+  const winner = Math.abs(shift) < 6 ? 0 : Math.sign(shift);
+  anim = {kind: 'clash', t0: performance.now(), dur: reduced ? 1 : 650, winner, big: Math.abs(shift) > 20};
+  if (winner && !reduced) {
+    dust(winner > 0 ? posX(1) : posX(-1), 14);
+  }
+  render();
+}
+
+function finishClash() {
+  if (Math.abs(S.bal) >= 100) {
+    const youWin = S.bal > 0;
+    S.over = youWin ? 'win' : 'loss';
+    S.msg = youWin ? 'Plattwurf! Kari is flat on his back.' : 'Plattwurf. You are flat on your back.';
+    anim = {kind: 'throw', t0: performance.now(), dur: reduced ? 1 : 1100, winner: youWin ? 1 : -1};
+    dust(youWin ? posX(-1) + 60 : posX(1) - 60, 30);
+  } else if (S.exchange >= MAX_EXCHANGES) {
+    S.over = 'draw';
+    S.msg = 'Time. Nobody went down: the fight is gestellt.';
+    anim = null;
+  } else {
+    anim = null;
+  }
+  render();
+}
+
+const ENDINGS = {
+  win: ['You win!', 'Both shoulders in the sawdust: a clean throw. As tradition wants, you brush the sawdust off his back.'],
+  loss: ['Kari wins', 'He brushes the sawdust off your back and shakes your hand. Try a different grip next time.'],
+  draw: ['Gestellt', 'Twelve exchanges and nobody on his back. A draw: honour to both.']
+};
+
+function render() {
+  $('pSt').style.width = S.pSt + '%';
+  $('cSt').style.width = S.cSt + '%';
+  $('gang').textContent = `Exchange ${Math.min(S.exchange + 1, MAX_EXCHANGES)} / ${MAX_EXCHANGES}`;
+  $('mark').style.left = (50 + S.bal / 2) + '%';
+  $('msg').textContent = S.msg;
+  document.querySelectorAll('.moves button').forEach(b => {
+    b.disabled = !!anim || !!S.over || MOVES[b.dataset.m].cost > S.pSt;
+  });
+  const showEnd = S.over && !(anim && anim.kind === 'throw');
+  $('end').hidden = !showEnd;
+  if (showEnd) {
+    $('endTitle').textContent = ENDINGS[S.over][0];
+    $('endText').textContent = ENDINGS[S.over][1];
+  }
+}
+
+function dust(x, count) {
+  for (let i = 0; i < count; i++) {
+    particles.push({x, y: GROUND - 4, vx: (Math.random() - .5) * 5, vy: -Math.random() * 4 - 1, life: 1});
+  }
+}
+
+function posX(side) {
+  return W / 2 + shownBal * 1.2 + side * 62;
+}
+
+// ---------- drawing ----------
+function poly(points, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.closePath();
+  ctx.fill();
+}
+
+function scenery(t) {
+  const sky = ctx.createLinearGradient(0, 0, 0, 320);
+  sky.addColorStop(0, '#5fb4ea');
+  sky.addColorStop(1, '#d6effa');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, W, H);
+
+  const halo = ctx.createRadialGradient(805, 85, 20, 805, 85, 110);
+  halo.addColorStop(0, 'rgba(255,240,150,.9)');
+  halo.addColorStop(1, 'rgba(255,240,150,0)');
+  ctx.fillStyle = halo;
+  ctx.fillRect(690, 0, 230, 200);
+  ctx.fillStyle = '#ffe066';
+  ctx.beginPath();
+  ctx.arc(805, 85, 38, 0, Math.PI * 2);
+  ctx.fill();
+
+  poly([[0, 300], [90, 170], [170, 230], [290, 95], [380, 200], [470, 140], [560, 230], [660, 110], [760, 210], [860, 150], [960, 240], [960, 310], [0, 310]], '#8ea9c4');
+  poly([[255, 135], [290, 95], [325, 135], [305, 128], [290, 140], [272, 128]], '#fff');
+  poly([[628, 150], [660, 110], [692, 150], [672, 142], [660, 154], [646, 142]], '#fff');
+  poly([[835, 178], [860, 150], [885, 176], [868, 172], [858, 180]], '#fff');
+  poly([[0, 310], [120, 240], [230, 290], [340, 230], [450, 300], [600, 250], [720, 300], [850, 245], [960, 290], [960, 320], [0, 320]], '#5f8a62');
+
+  ctx.fillStyle = '#3f8fc4';
+  ctx.fillRect(0, 300, W, 44);
+  ctx.strokeStyle = 'rgba(255,255,255,.55)';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 9; i++) {
+    const x = (i * 137 + t * 0.01) % (W + 60) - 30;
+    ctx.beginPath();
+    ctx.moveTo(x, 312 + (i % 3) * 10);
+    ctx.lineTo(x + 34, 312 + (i % 3) * 10);
+    ctx.stroke();
+  }
+
+  const meadow = ctx.createLinearGradient(0, 334, 0, H);
+  meadow.addColorStop(0, '#7cbf4f');
+  meadow.addColorStop(1, '#4d9638');
+  ctx.fillStyle = meadow;
+  ctx.beginPath();
+  ctx.moveTo(0, 344);
+  ctx.quadraticCurveTo(W / 2, 326, W, 344);
+  ctx.lineTo(W, H);
+  ctx.lineTo(0, H);
+  ctx.fill();
+
+  chalet(118, 372);
+  flag(60, 420, t);
+  cow(800, 418, t);
+
+  ctx.fillStyle = '#c9a466';
+  ctx.beginPath();
+  ctx.ellipse(W / 2, GROUND + 10, 338, 58, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#e9c88e';
+  ctx.beginPath();
+  ctx.ellipse(W / 2, GROUND + 6, 330, 52, 0, 0, Math.PI * 2);
+  ctx.fill();
+  speckles.forEach(s => {
+    ctx.fillStyle = s.c;
+    ctx.fillRect(s.x, s.y, 2, 2);
+  });
+}
+
+function chalet(x, y) {
+  ctx.fillStyle = '#8a5a32';
+  ctx.fillRect(x - 38, y - 40, 76, 40);
+  poly([[x - 50, y - 38], [x, y - 72], [x + 50, y - 38]], '#5b3a22');
+  ctx.fillStyle = '#f6e7c8';
+  ctx.fillRect(x - 26, y - 30, 14, 12);
+  ctx.fillRect(x + 12, y - 30, 14, 12);
+  ctx.fillStyle = '#c8102e';
+  ctx.fillRect(x - 28, y - 18, 18, 4);
+  ctx.fillRect(x + 10, y - 18, 18, 4);
+  ctx.fillStyle = '#4a2e1a';
+  ctx.fillRect(x - 6, y - 22, 12, 22);
+}
+
+function flag(x, y, t) {
+  ctx.fillStyle = '#ddd';
+  ctx.fillRect(x - 2, y - 120, 4, 120);
+  const wave = Math.sin(t / 300) * 3;
+  ctx.fillStyle = '#d52b1e';
+  ctx.beginPath();
+  ctx.moveTo(x + 2, y - 118);
+  ctx.quadraticCurveTo(x + 24, y - 118 + wave, x + 46, y - 118);
+  ctx.lineTo(x + 46, y - 74);
+  ctx.quadraticCurveTo(x + 24, y - 74 + wave, x + 2, y - 74);
+  ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(x + 20, y - 110, 6, 28);
+  ctx.fillRect(x + 10, y - 99, 26, 6);
+}
+
+function cow(x, y, t) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(-1, 1);
+  const tail = Math.sin(t / 400) * 6;
+  ctx.strokeStyle = '#efe9dc';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(-54, -58);
+  ctx.quadraticCurveTo(-66, -40, -62 + tail, -18);
+  ctx.stroke();
+  ctx.fillStyle = '#5a3a22';
+  ctx.beginPath();
+  ctx.arc(-62 + tail, -16, 5, 0, Math.PI * 2);
+  ctx.fill();
+  [[-42, '#e2dccd'], [26, '#e2dccd'], [-28, '#f4f1ea'], [40, '#f4f1ea']].forEach(([lx, c]) => {
+    ctx.fillStyle = c;
+    ctx.fillRect(lx, -38, 11, 36);
+    ctx.fillStyle = '#3b2a1e';
+    ctx.fillRect(lx, -6, 11, 6);
+  });
+  ctx.fillStyle = '#f4f1ea';
+  ctx.beginPath();
+  ctx.ellipse(0, -54, 58, 28, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  ctx.fillStyle = '#7a4a2a';
+  [[-28, -66, 20, 14], [18, -44, 18, 12], [34, -70, 14, 10]].forEach(([px, py, rx, ry]) => {
+    ctx.beginPath();
+    ctx.ellipse(px, py, rx, ry, 0.3, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.restore();
+  ctx.fillStyle = '#f2b6b6';
+  ctx.beginPath();
+  ctx.ellipse(-8, -27, 11, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#f4f1ea';
+  ctx.beginPath();
+  ctx.moveTo(44, -70);
+  ctx.quadraticCurveTo(70, -60, 74, -30);
+  ctx.lineTo(56, -30);
+  ctx.quadraticCurveTo(50, -50, 40, -48);
+  ctx.fill();
+  ctx.fillStyle = '#7a4a2a';
+  ctx.beginPath();
+  ctx.ellipse(70, -22, 15, 20, 0.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#f2b6b6';
+  ctx.beginPath();
+  ctx.ellipse(74, -6, 11, 8, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#e8e0c8';
+  ctx.beginPath();
+  ctx.moveTo(62, -38);
+  ctx.quadraticCurveTo(52, -50, 56, -54);
+  ctx.lineTo(64, -40);
+  ctx.fill();
+  ctx.fillStyle = '#1c1410';
+  ctx.beginPath();
+  ctx.arc(76, -24, 2.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#8a1a1a';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(56, -44);
+  ctx.lineTo(60, -26);
+  ctx.stroke();
+  ctx.fillStyle = '#e0b030';
+  const swing = Math.sin(t / 250) * 2;
+  ctx.beginPath();
+  ctx.moveTo(56 + swing, -26);
+  ctx.lineTo(66 + swing, -26);
+  ctx.lineTo(68 + swing, -12);
+  ctx.lineTo(54 + swing, -12);
+  ctx.fill();
+  ctx.restore();
+}
+
+const LOOKS = {
+  you: {shirt: '#9cc8e8', pattern: '#fff', pants: '#2b2b33', skin: '#f0c39a', hair: '#5a3a22'},
+  him: {shirt: '#f7f7f2', pattern: null, pants: '#f7f7f2', skin: '#e8b48a', hair: '#2a1d14'}
+};
+
+function limb(x1, y1, x2, y2, width, color) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2, y2);
+  ctx.stroke();
+}
+
+function wrestler(x, dir, look, pose) {
+  ctx.save();
+  ctx.translate(x, GROUND - pose.lift);
+  ctx.scale(dir, 1);
+  ctx.rotate(-pose.fall * Math.PI / 2);
+  limb(-6, -76, -26 - pose.step, -4, 16, look.pants);
+  limb(6, -76, 24 + pose.step, -4, 16, look.pants);
+  ctx.fillStyle = '#2a1d14';
+  ctx.fillRect(-36 - pose.step, -8, 20, 8);
+  ctx.fillRect(18 + pose.step, -8, 20, 8);
+  ctx.fillStyle = '#c8a46a';
+  ctx.fillRect(-25, -98, 50, 30);
+  ctx.fillStyle = '#a8864e';
+  ctx.fillRect(-25, -72, 50, 5);
+  ctx.fillRect(-25, -98, 50, 4);
+
+  ctx.save();
+  ctx.translate(0, -94);
+  ctx.rotate(pose.bend);
+  ctx.fillStyle = look.shirt;
+  ctx.beginPath();
+  ctx.roundRect(-21, -72, 42, 76, 12);
+  ctx.fill();
+  if (look.pattern) {
+    ctx.fillStyle = look.pattern;
+    for (let row = 0; row < 4; row++) {
+      for (let col = 0; col < 3; col++) {
+        ctx.beginPath();
+        ctx.arc(-12 + col * 12, -60 + row * 16, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+  ctx.fillStyle = look.skin;
+  ctx.beginPath();
+  ctx.arc(8, -88, 16, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = look.hair;
+  ctx.beginPath();
+  ctx.arc(6, -92, 16, Math.PI * 1.05, Math.PI * 1.95);
+  ctx.fill();
+  if (pose.cheer) {
+    limb(8, -62, 26, -128, 12, look.shirt);
+    limb(-4, -62, -18, -128, 12, look.shirt);
+    ctx.fillStyle = look.skin;
+    ctx.beginPath();
+    ctx.arc(26, -132, 7, 0, Math.PI * 2);
+    ctx.arc(-18, -132, 7, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    limb(10, -60, 70, -10, 12, look.shirt);
+    ctx.fillStyle = look.skin;
+    ctx.beginPath();
+    ctx.arc(72, -8, 7, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+  ctx.restore();
+}
+
+function poses(now) {
+  const you = {bend: 0.78, lift: 0, fall: 0, step: 0, cheer: false};
+  const him = {bend: 0.78, lift: 0, fall: 0, step: 0, cheer: false};
+  if (S.over === 'draw') {
+    you.bend = him.bend = 0.2;
+    return {you, him};
+  }
+  const k = anim ? clamp((now - anim.t0) / anim.dur, 0, 1) : 1;
+  if (anim && anim.kind === 'clash') {
+    const pulse = Math.sin(Math.PI * k);
+    const [winner, loser] = anim.winner > 0 ? [you, him] : [him, you];
+    if (anim.winner) {
+      winner.bend += 0.18 * pulse;
+      winner.step = 8 * pulse;
+      loser.lift = (anim.big ? 26 : 10) * pulse;
+      loser.bend -= 0.25 * pulse;
+    } else {
+      you.bend += 0.08 * pulse;
+      him.bend += 0.08 * pulse;
+    }
+  }
+  if (S.over === 'win' || S.over === 'loss') {
+    const thrown = anim && anim.kind === 'throw' ? k : 1;
+    const [winner, loser] = S.over === 'win' ? [you, him] : [him, you];
+    loser.fall = thrown;
+    loser.lift = Math.sin(Math.PI * thrown) * 40;
+    winner.bend = 0.78 * (1 - thrown);
+    winner.cheer = thrown > 0.85;
+  }
+  return {you, him};
+}
+
+function drawParticles() {
+  particles = particles.filter(p => p.life > 0);
+  particles.forEach(p => {
+    p.x += p.vx;
+    p.y += p.vy;
+    p.vy += 0.18;
+    p.life -= 0.025;
+    ctx.fillStyle = `rgba(233,200,142,${p.life})`;
+    ctx.fillRect(p.x, p.y, 4, 4);
+  });
+}
+
+function frame(now) {
+  if (anim && now - anim.t0 >= anim.dur) {
+    if (anim.kind === 'clash') {
+      finishClash();
+    } else {
+      anim = null;
+      render();
+    }
+  }
+  shownBal += (S.bal - shownBal) * (reduced ? 1 : 0.12);
+  const scale = cv.width / W;
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  scenery(now);
+  const {you, him} = poses(now);
+  ctx.fillStyle = 'rgba(80,50,20,.25)';
+  ctx.beginPath();
+  ctx.ellipse(W / 2 + shownBal * 1.2, GROUND + 2, 120, 12, 0, 0, Math.PI * 2);
+  ctx.fill();
+  wrestler(posX(1), -1, LOOKS.him, him);
+  wrestler(posX(-1), 1, LOOKS.you, you);
+  drawParticles();
+  requestAnimationFrame(frame);
+}
+
+const resizeObserver = new ResizeObserver(() => {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = Math.round(cv.clientWidth * dpr);
+  cv.height = Math.round(cv.width * H / W);
+});
+resizeObserver.observe(cv);
+
+$('moves').innerHTML = KEYS.map((k, i) => {
+  const m = MOVES[k];
+  const detail = m.beats ? `beats ${MOVES[m.beats].name} · −${m.cost} stamina` : `+${-m.cost} stamina`;
+  return `<button type="button" data-m="${k}"><strong>${m.name}</strong><span>${m.tip}</span><span>${detail} <kbd>${i + 1}</kbd></span></button>`;
+}).join('');
+$('moves').addEventListener('click', e => {
+  const button = e.target.closest('button');
+  if (button) {
+    play(button.dataset.m);
+  }
+});
+addEventListener('keydown', e => {
+  const index = Number(e.key) - 1;
+  if (index >= 0 && index < KEYS.length) {
+    play(KEYS[index]);
+  }
+});
+$('again').addEventListener('click', () => {
+  S = fresh();
+  shownBal = 0;
+  anim = null;
+  render();
+});
+
+function start(saved) {
+  S = Object.assign(fresh(), saved && saved.S);
+  shownBal = S.bal;
+  render();
+  requestAnimationFrame(frame);
+}
+window.claude?.hot?.snapshot(() => ({S}));
+if (window.claude?.hot?.ready) {
+  window.claude.hot.ready(start);
+} else {
+  start(window.claude?.hot?.data ?? {});
+}
+}
+</script>
+</body>
+</html>
