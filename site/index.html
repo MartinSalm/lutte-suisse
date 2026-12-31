@@ -29,7 +29,7 @@ canvas{display:block;width:100%;aspect-ratio:16/9}
 .meter{position:relative;height:18px;margin:14px 0 4px;border-radius:9px;background:linear-gradient(90deg,var(--deep),#fff 50%,var(--deep))}
 .meter b{position:absolute;top:-5px;width:6px;height:28px;margin-left:-3px;border-radius:3px;background:var(--ink);box-shadow:0 0 0 2px #fff}
 .ends{display:flex;justify-content:space-between;font-size:13px;opacity:.9}
-.controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
+.controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
 button{font:inherit;cursor:pointer;border:0;border-radius:12px;min-height:44px;touch-action:manipulation;-webkit-user-select:none;user-select:none}
 .controls button{background:#fff;color:var(--ink);padding:14px 10px;min-height:88px;box-shadow:0 5px 0 var(--deep)}
 .controls button.down{transform:translateY(4px);box-shadow:0 1px 0 var(--deep)}
@@ -56,27 +56,29 @@ footer{margin-top:16px;font-size:13px;opacity:.85}
 <canvas id="cv" aria-label="Two Swiss wrestlers gripping each other in a sawdust ring, with a chalet, a cow, a lake and the Alps behind them"></canvas>
 <div class="panel" id="panel">
 <h2 id="panelTitle">Ready?</h2>
-<p id="panelText">When Kari flashes red, he is about to attack: block him in time. Right after a block he is dizzy: attack fast. Attacks cost stamina.</p>
+<p id="panelText">When Kari flashes red, a red ring shows where he will attack: your shoulders or your knees. Block that side, Oben or Unten, then attack while he is dizzy. Block late for a perfect block. After a while, he starts faking one side and switching to the other.</p>
 <button id="startButton" type="button">Start</button>
 </div>
 </div>
 <div class="meter" aria-hidden="true"><b id="mark"></b></div>
 <div class="ends"><span>← You go down</span><span>Kari goes down →</span></div>
 <div class="controls">
-<button id="blockButton" type="button"><strong>Abwehr</strong><span>Block when Kari flashes red</span><span class="keys">← or A</span></button>
-<button id="attackButton" type="button"><strong>Angriff</strong><span>Attack while he is dizzy</span><span class="keys">→, D or space</span></button>
+<button id="highButton" type="button"><strong>Oben</strong><span>Block high</span><span class="keys">↑ or W</span></button>
+<button id="lowButton" type="button"><strong>Unten</strong><span>Block low</span><span class="keys">↓ or S</span></button>
+<button id="attackButton" type="button"><strong>Angriff</strong><span>Attack when he is dizzy</span><span class="keys">→, D or space</span></button>
 </div>
-<footer>Blocking too early leaves you stuck for a moment. Kari attacks faster as the fight goes on. After 60 seconds without a throw, the fight is a draw (gestellt).</footer>
+<footer>Block in the last third of his wind-up for a perfect block: he stays dizzy longer. Blocking before he attacks, or on a fake, leaves you stuck for a moment. Kari attacks faster as the fight goes on. After 60 seconds without a throw, the fight is a draw (gestellt).</footer>
 </main>
 <script>
 {
 const W = 960, H = 540, GROUND = 470;
 const RULES = {
   fightSeconds: 60,
-  windupStart: 800, windupMin: 380, windupStep: 50,
+  windupStart: 900, windupMin: 420, windupStep: 45,
   idleMin: 900, idleMax: 1800,
-  dizzy: 1000, blockedTooEarly: 450,
-  kariHit: 16, counterHit: 14, pokeHit: 3,
+  dizzy: 800, dizzyPerfect: 1300, perfectShare: 0.35, blockedTooEarly: 450,
+  feintsAfter: 12, feintChance: 0.35, feintSwitch: 0.45, fooled: 500,
+  kariHit: 15, counterHit: 13, pokeHit: 2,
   attackCost: 18, staminaPerSecond: 24
 };
 const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
@@ -91,7 +93,8 @@ let background = null;
 function newFight(now) {
   return {
     running: true, over: null, bal: 0, stamina: 100, startedAt: now, endedAt: 0,
-    phase: 'idle', phaseEnd: now + randomIdle(), windup: RULES.windupStart, stuckUntil: 0
+    phase: 'idle', phaseStart: now, phaseEnd: now + randomIdle(), windup: RULES.windupStart,
+    side: 'high', feint: false, stuckUntil: 0, perfects: 0
   };
 }
 
@@ -107,19 +110,53 @@ function popup(text, color, side) {
   popups.push({text, color, x: posX(side), y: GROUND - 230, t0: performance.now()});
 }
 
-function block(now) {
+function startWindup(now) {
+  S.phase = 'windup';
+  S.phaseStart = now;
+  S.phaseEnd = now + S.windup;
+  S.side = Math.random() < 0.5 ? 'high' : 'low';
+  S.feint = (now - S.startedAt) / 1000 > RULES.feintsAfter && Math.random() < RULES.feintChance;
+}
+
+function feintPending(now) {
+  return S.feint && now < S.phaseStart + S.windup * RULES.feintSwitch;
+}
+
+// A feint shows one side, then switches to the other part-way through the wind-up.
+function attackSide(now) {
+  if (S.feint && !feintPending(now)) {
+    return S.side === 'high' ? 'low' : 'high';
+  }
+  return S.side;
+}
+
+function block(side, now) {
   if (!S || !S.running || now < S.stuckUntil) {
     return;
   }
-  if (S.phase === 'windup') {
-    S.phase = 'dizzy';
-    S.phaseEnd = now + RULES.dizzy;
-    S.windup = Math.max(RULES.windupMin, S.windup - RULES.windupStep);
-    popup('Blocked!', '#ffd84d', 1);
-  } else {
+  if (S.phase !== 'windup') {
     S.stuckUntil = now + RULES.blockedTooEarly;
     popup('Too early', '#ffffff', -1);
+    return;
   }
+  if (feintPending(now)) {
+    S.stuckUntil = now + RULES.fooled;
+    popup('Fooled!', '#ffffff', -1);
+    return;
+  }
+  if (side !== attackSide(now)) {
+    kariStrikes(now, 'Wrong side!');
+    return;
+  }
+  const perfect = S.phaseEnd - now <= S.windup * RULES.perfectShare;
+  S.phase = 'dizzy';
+  S.phaseStart = now;
+  S.phaseEnd = now + (perfect ? RULES.dizzyPerfect : RULES.dizzy);
+  S.windup = Math.max(RULES.windupMin, S.windup - RULES.windupStep);
+  if (perfect) {
+    S.perfects++;
+  }
+  popup(perfect ? 'Perfect!' : 'Blocked', '#ffd84d', 1);
 }
 
 function attack(now) {
@@ -147,6 +184,7 @@ function kariStrikes(now, text) {
   dust(posX(-1), 12);
   popup(text, '#ffffff', -1);
   S.phase = 'idle';
+  S.phaseStart = now;
   S.phaseEnd = now + randomIdle();
 }
 
@@ -157,12 +195,12 @@ function update(now, dt) {
   S.stamina = Math.min(100, S.stamina + RULES.staminaPerSecond * dt);
   if (now >= S.phaseEnd) {
     if (S.phase === 'idle') {
-      S.phase = 'windup';
-      S.phaseEnd = now + S.windup;
+      startWindup(now);
     } else if (S.phase === 'windup') {
-      kariStrikes(now, "Kari's Kurz!");
+      kariStrikes(now, 'Kari got through!');
     } else {
       S.phase = 'idle';
+      S.phaseStart = now;
       S.phaseEnd = now + randomIdle();
     }
   }
@@ -193,8 +231,8 @@ function checkEnd(now) {
 function showEnd() {
   const seconds = Math.round((S.endedAt - S.startedAt) / 1000);
   const endings = {
-    win: ['You win!', `Plattwurf in ${seconds} seconds. As tradition wants, you brush the sawdust off Kari's back.`],
-    loss: ['Kari wins', 'He brushes the sawdust off your back and shakes your hand. Block when he flashes red.'],
+    win: ['You win!', `Plattwurf in ${seconds} seconds, with ${S.perfects} perfect blocks. As tradition wants, you brush the sawdust off Kari's back.`],
+    loss: ['Kari wins', 'He brushes the sawdust off your back and shakes your hand. Watch the red ring, and wait for it to settle before you block.'],
     draw: ['Gestellt', 'Sixty seconds and nobody on his back. A draw: honour to both.']
   };
   $('panelTitle').textContent = endings[S.over][0];
@@ -219,7 +257,8 @@ function renderHud(now) {
   $('clock').textContent = Math.max(0, Math.ceil(RULES.fightSeconds - elapsed)) + ' s';
   $('mark').style.left = (50 + shownBal / 2) + '%';
   const running = !!(S && S.running);
-  $('blockButton').disabled = !running;
+  $('highButton').disabled = !running;
+  $('lowButton').disabled = !running;
   $('attackButton').disabled = !running || stamina < RULES.attackCost;
 }
 
@@ -593,152 +632,200 @@ function flag(t) {
   }
 }
 
-function cowLeg(x, bend, color) {
+function cowLeg(top, knee, foot, widths, color) {
+  const [upper, middle, lower] = widths;
   ctx.fillStyle = color;
   ctx.beginPath();
-  ctx.moveTo(x - 9, -62);
-  ctx.lineTo(x + 9, -62);
-  ctx.lineTo(x + 6 + bend, -28);
-  ctx.lineTo(x + 5, -6);
-  ctx.lineTo(x - 4, -6);
-  ctx.lineTo(x - 5 + bend, -28);
+  ctx.moveTo(top[0] - upper, top[1]);
+  ctx.quadraticCurveTo(knee[0] - middle - 3, knee[1] - 8, knee[0] - middle, knee[1]);
+  ctx.lineTo(foot[0] - lower, foot[1]);
+  ctx.lineTo(foot[0] + lower, foot[1]);
+  ctx.lineTo(knee[0] + middle, knee[1]);
+  ctx.quadraticCurveTo(knee[0] + middle + 3, knee[1] - 8, top[0] + upper, top[1]);
   ctx.closePath();
   ctx.fill();
   ctx.fillStyle = '#2a2018';
-  ctx.fillRect(x - 5, -7, 11, 7);
+  ctx.beginPath();
+  ctx.moveTo(foot[0] - lower - 1, foot[1]);
+  ctx.lineTo(foot[0] + lower + 1, foot[1]);
+  ctx.lineTo(foot[0] + lower + 3, foot[1] + 7);
+  ctx.lineTo(foot[0] - lower - 1, foot[1] + 7);
+  ctx.closePath();
+  ctx.fill();
 }
 
 function cow(t) {
   ctx.save();
-  ctx.translate(872, 412);
-  ctx.scale(-0.82, 0.82);
+  ctx.translate(868, 414);
+  ctx.scale(-0.8, 0.8);
   ctx.fillStyle = 'rgba(30,50,20,.3)';
   ctx.beginPath();
-  ctx.ellipse(0, 2, 90, 9, 0, 0, Math.PI * 2);
+  ctx.ellipse(4, 0, 92, 9, 0, 0, Math.PI * 2);
   ctx.fill();
-  cowLeg(-58, -5, '#d8d0c2');
-  cowLeg(34, 0, '#d8d0c2');
 
-  const swing = Math.sin(t / 500) * 8;
-  ctx.strokeStyle = '#efe7d8';
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.moveTo(-76, -96);
-  ctx.bezierCurveTo(-88, -80, -84 + swing / 2, -50, -82 + swing, -30);
-  ctx.stroke();
-  ctx.fillStyle = '#7a3e1c';
-  ctx.beginPath();
-  ctx.ellipse(-82 + swing, -26, 5, 9, 0, 0, Math.PI * 2);
-  ctx.fill();
+  cowLeg([-52, -62], [-62, -30], [-54, -7], [12, 6, 5], '#d3c9b8');
+  cowLeg([44, -60], [46, -30], [46, -7], [9, 5.5, 4.5], '#d3c9b8');
 
   const body = new Path2D();
   body.moveTo(-74, -100);
-  body.bezierCurveTo(-50, -112, 10, -104, 44, -110);
-  body.bezierCurveTo(60, -112, 70, -96, 66, -80);
-  body.bezierCurveTo(64, -64, 58, -56, 44, -54);
-  body.bezierCurveTo(20, -46, -20, -46, -44, -54);
-  body.bezierCurveTo(-64, -58, -82, -70, -80, -88);
+  body.bezierCurveTo(-60, -110, -30, -104, 0, -104);
+  body.bezierCurveTo(24, -104, 36, -112, 50, -110);
+  body.bezierCurveTo(62, -106, 68, -84, 64, -66);
+  body.bezierCurveTo(60, -54, 48, -50, 36, -50);
+  body.bezierCurveTo(10, -46, -20, -46, -40, -50);
+  body.bezierCurveTo(-62, -54, -80, -66, -80, -84);
   body.closePath();
-  const hide = ctx.createLinearGradient(0, -112, 0, -46);
-  hide.addColorStop(0, '#fbf8f1');
-  hide.addColorStop(1, '#d9d1c2');
+  const neck = new Path2D();
+  neck.moveTo(38, -108);
+  neck.quadraticCurveTo(62, -116, 80, -112);
+  neck.lineTo(88, -96);
+  neck.quadraticCurveTo(82, -72, 62, -60);
+  neck.lineTo(46, -76);
+  neck.closePath();
+  const hide = ctx.createLinearGradient(0, -114, 0, -46);
+  hide.addColorStop(0, '#fdfaf3');
+  hide.addColorStop(1, '#d8cfbf');
   ctx.fillStyle = hide;
+  ctx.fill(neck);
   ctx.fill(body);
   ctx.save();
   ctx.clip(body);
-  ctx.fillStyle = '#8a4520';
-  [[-46, -92, 26, 16, 0.4], [10, -100, 22, 13, -0.2], [34, -70, 16, 12, 0.5], [-10, -62, 14, 8, 0]].forEach(([px, py, rx, ry, r]) => {
+  ctx.fillStyle = '#9a4d22';
+  [[-50, -92, 30, 18, 0.3], [6, -98, 24, 14, -0.2], [36, -76, 18, 16, 0.6], [-14, -60, 16, 8, 0]].forEach(([px, py, rx, ry, r]) => {
     ctx.beginPath();
     ctx.ellipse(px, py, rx, ry, r, 0, Math.PI * 2);
     ctx.fill();
   });
-  ctx.fillStyle = 'rgba(0,0,0,.08)';
-  ctx.fillRect(-90, -64, 180, 20);
+  ctx.fillStyle = 'rgba(60,40,20,.12)';
+  ctx.fillRect(-90, -62, 180, 20);
+  ctx.fillStyle = 'rgba(255,255,255,.35)';
+  ctx.beginPath();
+  ctx.ellipse(-56, -104, 10, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
   ctx.restore();
-  ctx.fillStyle = '#efb7a8';
-  ctx.beginPath();
-  ctx.ellipse(-32, -50, 12, 7, 0, 0, Math.PI * 2);
-  ctx.fill();
-  cowLeg(-42, -5, '#f1ebdf');
-  cowLeg(50, 0, '#f1ebdf');
-
   ctx.save();
-  ctx.translate(0, Math.sin(t / 220) * 1.5);
-  ctx.fillStyle = '#f4efe4';
+  ctx.clip(neck);
+  ctx.fillStyle = '#9a4d22';
   ctx.beginPath();
-  ctx.moveTo(44, -108);
-  ctx.bezierCurveTo(70, -104, 86, -70, 92, -40);
-  ctx.lineTo(74, -34);
-  ctx.bezierCurveTo(70, -56, 58, -66, 46, -62);
-  ctx.closePath();
+  ctx.ellipse(50, -96, 14, 12, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#8a4520';
+  ctx.restore();
+
+  ctx.fillStyle = '#eab0a4';
   ctx.beginPath();
-  ctx.ellipse(88, -30, 16, 24, -0.35, 0, Math.PI * 2);
+  ctx.ellipse(-28, -46, 11, 7, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#f4efe4';
+  cowLeg([-40, -60], [-50, -30], [-42, -7], [13, 6.5, 5], '#f3ede2');
+  cowLeg([36, -58], [38, -30], [38, -7], [10, 6, 4.5], '#f3ede2');
+
+  const swing = Math.sin(t / 500) * 7;
+  ctx.strokeStyle = '#efe7d8';
+  ctx.lineWidth = 3.5;
   ctx.beginPath();
-  ctx.ellipse(92, -28, 7, 18, -0.35, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#e8b4a6';
-  ctx.beginPath();
-  ctx.ellipse(98, -10, 11, 8, -0.2, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#5a3a30';
-  ctx.beginPath();
-  ctx.arc(95, -9, 1.6, 0, Math.PI * 2);
-  ctx.arc(102, -8, 1.6, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#7a3a18';
-  ctx.beginPath();
-  ctx.ellipse(70, -52, 12, 5, 0.6, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = '#e9dcc0';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(80, -50);
-  ctx.quadraticCurveTo(80, -62, 88, -64);
+  ctx.moveTo(-77, -98);
+  ctx.bezierCurveTo(-86, -82, -84 + swing / 2, -56, -82 + swing, -34);
   ctx.stroke();
+  ctx.fillStyle = '#7a3e1c';
+  ctx.beginPath();
+  ctx.ellipse(-82 + swing, -30, 4.5, 9, swing / 40, 0, Math.PI * 2);
+  ctx.fill();
+
+  const head = new Path2D();
+  head.moveTo(76, -118);
+  head.quadraticCurveTo(90, -126, 99, -116);
+  head.lineTo(113, -88);
+  head.quadraticCurveTo(117, -75, 108, -73);
+  head.quadraticCurveTo(98, -71, 94, -80);
+  head.quadraticCurveTo(86, -90, 80, -100);
+  head.closePath();
+  const face = ctx.createLinearGradient(76, -120, 112, -74);
+  face.addColorStop(0, '#fbf7ef');
+  face.addColorStop(1, '#e6ddcc');
+  ctx.fillStyle = face;
+  ctx.fill(head);
+  const chew = Math.sin(t / 200) * 1;
+  ctx.fillStyle = '#e8a99c';
+  ctx.beginPath();
+  ctx.ellipse(109, -79 + chew, 7.5, 6, -0.3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#5a3530';
+  ctx.beginPath();
+  ctx.ellipse(112, -82 + chew, 1.6, 2.4, -0.3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#9a4d22';
+  ctx.beginPath();
+  ctx.ellipse(93, -106, 6, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
   ctx.fillStyle = '#1c1410';
   ctx.beginPath();
-  ctx.arc(84, -36, 2, 0, Math.PI * 2);
+  ctx.arc(94, -106, 2.2, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = '#5a2a14';
+  const flick = Math.max(0, Math.sin(t / 900)) ** 8 * 0.5;
+  ctx.fillStyle = '#9a4d22';
+  ctx.beginPath();
+  ctx.ellipse(76, -110, 11, 4.5, -0.25 - flick, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#efe3c4';
+  ctx.lineWidth = 4;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(85, -120);
+  ctx.quadraticCurveTo(86, -132, 96, -134);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#4a2412';
   ctx.lineWidth = 5;
   ctx.beginPath();
-  ctx.moveTo(56, -96);
-  ctx.quadraticCurveTo(76, -70, 70, -56);
+  ctx.moveTo(72, -112);
+  ctx.quadraticCurveTo(90, -96, 80, -74);
   ctx.stroke();
-  const brass = ctx.createLinearGradient(60, 0, 80, 0);
-  brass.addColorStop(0, '#f2cf5b');
-  brass.addColorStop(1, '#a8801f');
+  const ring = Math.sin(t / 320) * 0.08;
+  ctx.save();
+  ctx.translate(80, -74);
+  ctx.rotate(ring);
+  const brass = ctx.createLinearGradient(-11, 0, 11, 0);
+  brass.addColorStop(0, '#f6d870');
+  brass.addColorStop(0.5, '#d4a83a');
+  brass.addColorStop(1, '#8f6a1a');
   ctx.fillStyle = brass;
-  const ring = Math.sin(t / 300) * 2;
   ctx.beginPath();
-  ctx.moveTo(64 + ring, -58);
-  ctx.lineTo(76 + ring, -58);
-  ctx.lineTo(80 + ring, -38);
-  ctx.lineTo(60 + ring, -38);
+  ctx.moveTo(-6, 0);
+  ctx.lineTo(6, 0);
+  ctx.quadraticCurveTo(9, 10, 12, 20);
+  ctx.lineTo(-12, 20);
+  ctx.quadraticCurveTo(-9, 10, -6, 0);
   ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#5a4210';
+  ctx.beginPath();
+  ctx.arc(0, 21, 2.5, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
   ctx.restore();
 }
 
 // ---------- wrestlers ----------
+const JUTE = '#c9a66b', JUTE_DARK = '#a5844d';
 const LOOKS = {
-  you: {shirt: '#9cc8e8', shade: '#7aa9cf', pattern: '#fff', pants: '#2b2b33', skin: '#f0c39a', hair: '#5a3a22'},
-  kari: {shirt: '#f7f7f2', shade: '#d9d9d2', pattern: null, pants: '#ecece6', skin: '#e8b48a', hair: '#2a1d14'}
+  you: {shirt: '#9cc8e8', shade: '#78a6cc', pattern: '#fff', pants: '#2b2b33', pantsShade: '#1d1d24', skin: '#f0c39a', skinShade: '#d9a57c', hair: '#5a3a22'},
+  kari: {shirt: '#f7f7f2', shade: '#d6d6cf', pattern: null, pants: '#eeeee8', pantsShade: '#cfcfc8', skin: '#e8b48a', skinShade: '#cc9670', hair: '#2a1d14'}
 };
 
-function limb(x1, y1, x2, y2, width, color) {
+function segment(points, width, color) {
   ctx.strokeStyle = color;
   ctx.lineWidth = width;
   ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
   ctx.beginPath();
-  ctx.moveTo(x1, y1);
-  ctx.lineTo(x2, y2);
+  points.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
   ctx.stroke();
+}
+
+function dot(px, py, r, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(px, py, r, 0, Math.PI * 2);
+  ctx.fill();
 }
 
 function wrestler(x, dir, look, pose) {
@@ -750,60 +837,76 @@ function wrestler(x, dir, look, pose) {
     ctx.shadowColor = `rgba(255,30,30,${pose.flash})`;
     ctx.shadowBlur = 24;
   }
-  limb(-6, -76, -26 - pose.step, -4, 16, look.pants);
-  limb(6, -76, 24 + pose.step, -4, 16, look.pants);
+  const s = pose.step;
+  segment([[-8, -84], [-30, -44], [-38, -9]], 17, look.pantsShade);
+  segment([[8, -84], [28 + s * 0.5, -46], [32 + s, -9]], 17, look.pants);
   ctx.fillStyle = '#2a1d14';
-  ctx.fillRect(-36 - pose.step, -8, 20, 8);
-  ctx.fillRect(18 + pose.step, -8, 20, 8);
-  ctx.fillStyle = '#c8a46a';
-  ctx.fillRect(-25, -98, 50, 30);
-  ctx.fillStyle = '#a8864e';
-  ctx.fillRect(-25, -72, 50, 5);
-  ctx.fillRect(-25, -98, 50, 4);
+  ctx.beginPath();
+  ctx.roundRect(-50, -11, 26, 11, 5);
+  ctx.roundRect(24 + s, -11, 26, 11, 5);
+  ctx.fill();
+  segment([[-6, -90], [-19, -64]], 25, JUTE_DARK);
+  segment([[6, -90], [19 + s * 0.2, -64]], 25, JUTE);
+  segment([[-30, -60], [-9, -66]], 5, JUTE_DARK);
+  segment([[9, -66], [31 + s * 0.2, -61]], 5, JUTE_DARK);
+  ctx.fillStyle = JUTE;
+  ctx.beginPath();
+  ctx.roundRect(-25, -108, 50, 28, 9);
+  ctx.fill();
+  ctx.fillStyle = JUTE_DARK;
+  ctx.fillRect(-25, -108, 50, 6);
 
   ctx.save();
-  ctx.translate(0, -94);
+  ctx.translate(0, -100);
   ctx.rotate(pose.bend);
-  const shirt = ctx.createLinearGradient(-21, 0, 21, 0);
+  if (!pose.cheer) {
+    segment([[2, -58], [30, -34]], 11, look.shade);
+    segment([[30, -34], [56, -6]], 9, look.skinShade);
+    dot(58, -4, 6, look.skinShade);
+  }
+  const shirt = ctx.createLinearGradient(-22, 0, 22, 0);
   shirt.addColorStop(0, look.shade);
   shirt.addColorStop(1, look.shirt);
   ctx.fillStyle = shirt;
   ctx.beginPath();
-  ctx.roundRect(-21, -72, 42, 76, 12);
+  ctx.moveTo(-18, 4);
+  ctx.lineTo(-22, -54);
+  ctx.quadraticCurveTo(-22, -74, 0, -74);
+  ctx.quadraticCurveTo(24, -74, 23, -54);
+  ctx.lineTo(18, 4);
+  ctx.closePath();
   ctx.fill();
   ctx.shadowBlur = 0;
   if (look.pattern) {
-    ctx.fillStyle = look.pattern;
     for (let row = 0; row < 4; row++) {
       for (let col = 0; col < 3; col++) {
-        ctx.beginPath();
-        ctx.arc(-12 + col * 12, -60 + row * 16, 2.5, 0, Math.PI * 2);
-        ctx.fill();
+        dot(-11 + col * 11, -60 + row * 15, 2.3, look.pattern);
       }
     }
   }
   ctx.fillStyle = look.skin;
-  ctx.beginPath();
-  ctx.arc(8, -88, 16, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.fillRect(3, -84, 11, 12);
+  dot(10, -92, 15, look.skin);
+  dot(3, -92, 4, look.skinShade);
+  dot(24, -90, 3.5, look.skin);
   ctx.fillStyle = look.hair;
   ctx.beginPath();
-  ctx.arc(6, -92, 16, Math.PI * 1.05, Math.PI * 1.95);
+  ctx.arc(9, -95, 15.5, Math.PI * 1.02, Math.PI * 1.98);
+  ctx.closePath();
   ctx.fill();
+  segment([[14, -97], [21, -96]], 2, look.hair);
+  dot(18, -92, 1.6, '#1c1410');
   if (pose.cheer) {
-    limb(8, -62, 26, -128, 12, look.shirt);
-    limb(-4, -62, -18, -128, 12, look.shirt);
-    ctx.fillStyle = look.skin;
-    ctx.beginPath();
-    ctx.arc(26, -132, 7, 0, Math.PI * 2);
-    ctx.arc(-18, -132, 7, 0, Math.PI * 2);
-    ctx.fill();
+    segment([[10, -64], [28, -96]], 12, look.shirt);
+    segment([[28, -96], [24, -126]], 10, look.skin);
+    segment([[-6, -64], [-22, -96]], 12, look.shade);
+    segment([[-22, -96], [-18, -126]], 10, look.skin);
+    dot(24, -130, 6.5, look.skin);
+    dot(-18, -130, 6.5, look.skin);
   } else {
-    limb(10, -60, 70, -10, 12, look.shirt);
-    ctx.fillStyle = look.skin;
-    ctx.beginPath();
-    ctx.arc(72, -8, 7, 0, Math.PI * 2);
-    ctx.fill();
+    segment([[10, -62], [42, -40]], 12, look.shirt);
+    segment([[42, -40], [68, -9]], 10, look.skin);
+    dot(70, -7, 6.5, look.skin);
   }
   ctx.restore();
   ctx.restore();
@@ -811,7 +914,7 @@ function wrestler(x, dir, look, pose) {
 
 function headPosition(x, dir, pose) {
   const b = pose.bend;
-  return {x: x + dir * (8 * Math.cos(b) + 88 * Math.sin(b)), y: GROUND - pose.lift - 94 - (88 * Math.cos(b) - 8 * Math.sin(b))};
+  return {x: x + dir * (10 * Math.cos(b) + 92 * Math.sin(b)), y: GROUND - pose.lift - 100 - (92 * Math.cos(b) - 10 * Math.sin(b))};
 }
 
 function poses(now) {
@@ -821,8 +924,14 @@ function poses(now) {
     return {you, kari};
   }
   if (S.running && S.phase === 'windup') {
-    const k = 1 - (S.phaseEnd - now) / S.windup;
-    kari.bend += 0.14 * k;
+    const k = Math.min(1, (now - S.phaseStart) / S.windup);
+    if (attackSide(now) === 'high') {
+      kari.bend -= 0.16 * k;
+      kari.lift = 4 * k;
+    } else {
+      kari.bend += 0.22 * k;
+      kari.step = 14 * k;
+    }
     kari.flash = 0.6 + 0.4 * Math.sin(now / 40);
   }
   if (S.running && S.phase === 'dizzy') {
@@ -864,15 +973,24 @@ function signs(now, kari) {
   }
   const head = headPosition(posX(1), -1, kari);
   if (S.phase === 'windup') {
-    ctx.fillStyle = '#e0242c';
-    ctx.beginPath();
-    ctx.arc(head.x, head.y - 46, 16, 0, Math.PI * 2);
-    ctx.fill();
+    dot(head.x, head.y - 44, 15, '#e0242c');
     ctx.fillStyle = '#fff';
-    ctx.font = "400 22px 'Archivo Black', Impact, sans-serif";
+    ctx.font = "400 21px 'Archivo Black', Impact, sans-serif";
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('!', head.x, head.y - 45);
+    ctx.fillText('!', head.x, head.y - 43);
+    const target = attackSide(now) === 'high' ? {x: posX(-1) + 44, y: GROUND - 160} : {x: posX(-1) + 30, y: GROUND - 42};
+    const pulse = 1 + 0.15 * Math.sin(now / 60);
+    ctx.strokeStyle = '#ff2a2a';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(target.x, target.y, 20 * pulse, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,.9)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(target.x, target.y, 26 * pulse, 0, Math.PI * 2);
+    ctx.stroke();
   } else if (S.phase === 'dizzy') {
     for (let i = 0; i < 3; i++) {
       const a = now / 180 + i * 2.1;
@@ -968,19 +1086,21 @@ function press(button, action) {
   });
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(type => button.addEventListener(type, () => button.classList.remove('down')));
 }
-press($('blockButton'), block);
+press($('highButton'), now => block('high', now));
+press($('lowButton'), now => block('low', now));
 press($('attackButton'), attack);
+const KEYS = {
+  ArrowUp: now => block('high', now), w: now => block('high', now),
+  ArrowDown: now => block('low', now), s: now => block('low', now),
+  ArrowRight: attack, d: attack, ' ': attack
+};
 addEventListener('keydown', e => {
-  if (e.repeat || !S || !S.running) {
+  const action = KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+  if (e.repeat || !action || !S || !S.running) {
     return;
   }
-  if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
-    e.preventDefault();
-    block(performance.now());
-  } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D' || e.key === ' ') {
-    e.preventDefault();
-    attack(performance.now());
-  }
+  e.preventDefault();
+  action(performance.now());
 });
 $('startButton').addEventListener('click', start);
 requestAnimationFrame(frame);
