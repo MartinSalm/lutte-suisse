@@ -103,12 +103,20 @@ footer{margin-top:16px;font-size:13px;opacity:.85}
 const W = 960, H = 540, GROUND = 470;
 const RULES = {
   fightSeconds: 60, perfectShare: 0.35, blockedTooEarly: 450, feintSwitch: 0.45, fooled: 500,
-  counterHit: 12, perfectHit: 20, missStuck: 350, attackCost: 18, staminaPerSecond: 24
+  counterHit: 12, perfectHit: 20, missStuck: 350, attackCost: 18, staminaPerSecond: 24, highChance: 0.5
 };
-// Bout 1 leaves time to react; each bout is quicker, and bout 10 needs fast reflexes.
+// Bout 1 leaves time to react; each bout is quicker, and the last needs fast reflexes.
 const FIRST_BOUT = {windupStart: 1500, windupMin: 950, windupStep: 30, idleMin: 1000, idleMax: 1900, dizzy: 1000, dizzyPerfect: 1500, feintsAfter: 30, feintChance: 0.15, rivalHit: 12};
 const LAST_BOUT = {windupStart: 560, windupMin: 260, windupStep: 45, idleMin: 600, idleMax: 1200, dizzy: 600, dizzyPerfect: 950, feintsAfter: 3, feintChance: 0.55, rivalHit: 20};
-const BOUTS = 10;
+const BOUTS = 5;
+// Each opponent also has a style: what changes between bouts besides the speed.
+const STYLES = [
+  {feintChance: 0},
+  {highChance: 0.8},
+  {feintsAfter: 2, feintChance: 0.6},
+  {highChance: 0.25, idleMin: 250, idleMax: 600},
+  {}
+];
 
 function rulesForBout(bout) {
   const progress = (bout - 1) / (BOUTS - 1);
@@ -116,7 +124,7 @@ function rulesForBout(bout) {
   for (const key of Object.keys(FIRST_BOUT)) {
     mixed[key] = FIRST_BOUT[key] + (LAST_BOUT[key] - FIRST_BOUT[key]) * progress;
   }
-  return {...RULES, ...mixed};
+  return {...RULES, ...mixed, ...STYLES[bout - 1]};
 }
 
 const SKINS = {
@@ -141,30 +149,20 @@ const PLAYER_LOOKS = {
   man: look('light', 'senn', '#5a3a22', 'short'),
   woman: look('light', 'senn', '#7a4a28', 'ponytail')
 };
-// Women wrestle women, as in Frauenschwingen: the ten opponents match the player.
+// Women wrestle women, as in Frauenschwingen: the five opponents match the player.
 const RIVALS = {
   man: [
     {name: 'Ruedi', canton: 'BE', look: look('light', 'turner', '#6b4423', 'short')},
     {name: 'Sepp', canton: 'LU', look: look('fair', 'sennDark', '#d9b36a', 'short', 'mustache')},
-    {name: 'Beat', canton: 'ZH', look: look('fair', 'turner', '#b5562b', 'curly')},
     {name: 'Urs', canton: 'SZ', look: look('light', 'sennNavy', '#8a8580', 'bald', 'beard')},
-    {name: 'Marco', canton: 'TI', look: look('olive', 'turner', '#2a1d14', 'short')},
-    {name: 'Christian', canton: 'FR', look: look('light', 'sennDark', '#1c1410', 'short', 'beard')},
     {name: 'Samuel', canton: 'AG', look: look('dark', 'turner', '#141010', 'curly')},
-    {name: 'Reto', canton: 'GR', look: look('light', 'sennNavy', '#5a3a22', 'long', 'mustache')},
-    {name: 'Thomas', canton: 'SG', look: look('fair', 'turner', '#e0c080', 'short', 'beard')},
     {name: 'Matthias', canton: 'BE', look: look('light', 'sennDark', '#3a2616', 'short', 'beard')}
   ],
   woman: [
     {name: 'Vreni', canton: 'BE', look: look('fair', 'turner', '#d9b36a', 'ponytail')},
-    {name: 'Anna', canton: 'LU', look: look('light', 'sennDark', '#6b4423', 'bun')},
     {name: 'Sarah', canton: 'ZH', look: look('light', 'turner', '#b5562b', 'long')},
-    {name: 'Elsbeth', canton: 'SZ', look: look('fair', 'sennNavy', '#8a8580', 'short')},
     {name: 'Chiara', canton: 'TI', look: look('olive', 'turner', '#2a1d14', 'ponytail')},
-    {name: 'Léa', canton: 'FR', look: look('light', 'sennDark', '#5a3a22', 'bun')},
     {name: 'Naomi', canton: 'AG', look: look('dark', 'turner', '#141010', 'curly')},
-    {name: 'Seraina', canton: 'GR', look: look('light', 'sennNavy', '#1c1410', 'long')},
-    {name: 'Martina', canton: 'SG', look: look('fair', 'turner', '#e0c080', 'ponytail')},
     {name: 'Barbara', canton: 'BE', look: look('light', 'sennDark', '#3a2616', 'bun')}
   ]
 };
@@ -216,72 +214,76 @@ const TEXTS = {
   fr: {
     introShort: 'Contre ses prises au bon moment, puis mets-le sur le dos.', rulesTitle: 'Règles',
     sound: 'Son', volume: 'Volume', player: 'Tu es', man: 'Lutteur', woman: 'Lutteuse',
-    bout: 'Passe {bout} sur 10', against: 'Face à {name} ({canton}).',
-    title: 'Lutte suisse', tagline: 'Dix adversaires, un rond de sciure.', you: 'Toi',
+    bout: 'Passe {bout} sur 5', finalBout: 'Passe finale',
+    style1: 'Pour commencer : pas de feinte, tout son temps.', style2: 'Attaque presque toujours au Kurz : surveille tes épaules.', style3: 'Feinte dès les premières secondes.', style4: 'Attaque sans pause, surtout aux jambes.', style5: 'Rapide, toutes les prises, avec des feintes.', against: 'Face à {name} ({canton}).',
+    title: 'Lutte suisse', tagline: 'Cinq adversaires, un rond de sciure.', you: 'Toi',
     canvas: 'Deux lutteurs se tiennent par la culotte dans un rond de sciure, devant un chalet, une vache, un lac et les Alpes',
     introTitle: 'Prêt ?',
-    introText: "Chacun tient la culotte de l'autre : une main au Gurt, la ceinture dans le dos, l'autre au Gestöss, le bas roulé de la jambe. Quand ton adversaire clignote en rouge, il annonce sa prise : un Kurz, qui tire sur tes épaules, ou un Brienz, qui vise tes jambes. Contre cette prise, puis lance un saut croisé pendant qu'il est sonné : un seul par contre, plus fort après un contre parfait. Contre tard pour un contre parfait. Après un moment, il feinte une prise et passe à l'autre. Chaque passe gagnée t'amène à l'adversaire suivant, plus rapide.",
+    introText: "Chacun tient la culotte de l'autre : une main au Gurt, la ceinture dans le dos, l'autre au Gestöss, le bas roulé de la jambe. Quand ton adversaire clignote en rouge, il annonce sa prise : un Kurz, qui tire sur tes épaules, ou un Brienz, qui vise tes jambes. Contre cette prise, puis lance un saut croisé pendant qu'il est sonné : un seul par contre, plus fort après un contre parfait. Contre quand l'anneau qui se referme touche la cible et devient doré : contre parfait. Après un moment, il feinte une prise et passe à l'autre. Chaque passe gagnée t'amène à l'adversaire suivant, plus rapide et avec son propre style.",
     start: 'Commencer', again: 'Encore une passe', next: 'Adversaire suivant', restart: 'Recommencer à la passe 1',
     youDown: '← Tu tombes', rivalDown: '{name} tombe →',
     high: 'Kurz', highSub: 'Contrer son Kurz', low: 'Brienz', lowSub: 'Contrer son Brienz', attack: 'Saut croisé', attackSub: 'Quand il est sonné', throwHigh: 'Kurz !', throwLow: 'Brienz !',
     footer: "Un contre dans le dernier tiers de l'élan est parfait : ton saut croisé frappe plus fort. Contrer trop tôt, ou sur une feinte, te fige un instant. Après 60 secondes sans chute, la passe est nulle.",
     blocked: 'Contré', perfect: 'Parfait !', tooEarly: 'Trop tôt', fooled: 'Feinte !', wrongSide: 'Mauvaise prise !', hit: 'Touché !', missed: 'Dans le vide', countered: 'Il te prend !', through: '{name} passe !',
     winTitle: 'Gagné !', winText: '{name} est sur le dos en {seconds} secondes, avec {perfects} contres parfaits. Comme le veut la tradition, tu lui enlèves la sciure du dos.',
-    championTitle: 'Roi de la lutte !', championText: 'Dix passes, dix adversaires sur le dos. Le titre est à toi.',
+    championTitle: 'Roi de la lutte !', championText: 'Cinq passes, cinq adversaires sur le dos. Le titre est à toi.',
     lossTitle: '{name} gagne', lossText: "Il t'enlève la sciure du dos et te serre la main. Lis sa prise, et attends qu'elle se fixe avant de contrer.",
     drawTitle: 'Passe nulle', drawText: '60 secondes et personne sur le dos. Honneur aux deux.'
   },
   de: {
     introShort: 'Wehr seine Schwünge im richtigen Moment ab, dann leg ihn auf den Rücken.', rulesTitle: 'Regeln',
     sound: 'Ton', volume: 'Lautstärke', player: 'Du bist', man: 'Schwinger', woman: 'Schwingerin',
-    bout: 'Gang {bout} von 10', against: 'Gegen {name} ({canton}).',
-    title: 'Schwingen', tagline: 'Zehn Gegner, ein Sägemehlring.', you: 'Du',
+    bout: 'Gang {bout} von 5', finalBout: 'Schlussgang',
+    style1: 'Zum Anfang: keine Finten, viel Zeit.', style2: 'Greift fast immer mit dem Kurz an: pass auf deine Schultern auf.', style3: 'Täuscht schon ab den ersten Sekunden.', style4: 'Greift ohne Pause an, meist an den Beinen.', style5: 'Schnell, alle Schwünge, mit Finten.', against: 'Gegen {name} ({canton}).',
+    title: 'Schwingen', tagline: 'Fünf Gegner, ein Sägemehlring.', you: 'Du',
     canvas: 'Zwei Schwinger halten sich an der Zwilchhose im Sägemehlring, vor einem Chalet, einer Kuh, einem See und den Alpen',
     introTitle: 'Bereit?',
-    introText: 'Jeder hält die Zwilchhose des anderen: eine Hand am Gurt hinten, die andere am Gestöss, dem umgerollten Hosenbein. Wenn dein Gegner rot blinkt, zeigt er seinen Schwung an: einen Kurz, der an deinen Schultern zieht, oder einen Brienzer, der auf deine Beine zielt. Wehr diesen Schwung ab, dann setz zum Übersprung an, solange er benommen ist: einer pro Abwehr, stärker nach einer perfekten Abwehr. Wehr spät ab für eine perfekte Abwehr. Nach einer Weile täuscht er einen Schwung an und wechselt. Jeder gewonnene Gang bringt dich zum nächsten, schnelleren Gegner.',
+    introText: 'Jeder hält die Zwilchhose des anderen: eine Hand am Gurt hinten, die andere am Gestöss, dem umgerollten Hosenbein. Wenn dein Gegner rot blinkt, zeigt er seinen Schwung an: einen Kurz, der an deinen Schultern zieht, oder einen Brienzer, der auf deine Beine zielt. Wehr diesen Schwung ab, dann setz zum Übersprung an, solange er benommen ist: einer pro Abwehr, stärker nach einer perfekten Abwehr. Wehr ab, wenn der Ring das Ziel erreicht und golden wird: perfekte Abwehr. Nach einer Weile täuscht er einen Schwung an und wechselt. Jeder gewonnene Gang bringt dich zum nächsten Gegner, schneller und mit eigenem Stil.',
     start: 'Los', again: 'Nochmals schwingen', next: 'Nächster Gang', restart: 'Von Gang 1 beginnen',
     youDown: '← Du liegst', rivalDown: '{name} liegt →',
     high: 'Kurz', highSub: 'Seinen Kurz abwehren', low: 'Brienzer', lowSub: 'Seinen Brienzer abwehren', attack: 'Übersprung', attackSub: 'Wenn er benommen ist', throwHigh: 'Kurz!', throwLow: 'Brienzer!',
     footer: 'Eine Abwehr im letzten Drittel des Anlaufs ist perfekt: Dein Übersprung trifft stärker. Zu früh oder auf eine Finte abwehren hält dich kurz fest. Nach 60 Sekunden ohne Wurf ist der Gang gestellt.',
     blocked: 'Abgewehrt', perfect: 'Perfekt!', tooEarly: 'Zu früh', fooled: 'Finte!', wrongSide: 'Falscher Schwung!', hit: 'Treffer!', missed: 'Ins Leere', countered: 'Gekontert!', through: '{name} kommt durch!',
     winTitle: 'Gewonnen!', winText: 'Plattwurf nach {seconds} Sekunden, mit {perfects} perfekten Abwehren. Wie es der Brauch will, putzt du {name} das Sägemehl vom Rücken.',
-    championTitle: 'Schwingerkönig!', championText: 'Zehn Gänge, zehn Plattwürfe. Der Titel gehört dir.',
+    championTitle: 'Schwingerkönig!', championText: 'Fünf Gänge, fünf Plattwürfe. Der Titel gehört dir.',
     lossTitle: '{name} gewinnt', lossText: 'Er putzt dir das Sägemehl vom Rücken und gibt dir die Hand. Lies seinen Schwung und warte, bis er feststeht.',
     drawTitle: 'Gestellt', drawText: '60 Sekunden und niemand auf dem Rücken. Ehre beiden.'
   },
   it: {
     introShort: 'Para le sue prese al momento giusto, poi mettilo sulla schiena.', rulesTitle: 'Regole',
     sound: 'Audio', volume: 'Volume', player: 'Sei', man: 'Lottatore', woman: 'Lottatrice',
-    bout: 'Incontro {bout} di 10', against: 'Contro {name} ({canton}).',
-    title: 'Lotta svizzera', tagline: 'Dieci avversari, un cerchio di segatura.', you: 'Tu',
+    bout: 'Incontro {bout} di 5', finalBout: 'Incontro finale',
+    style1: 'Per cominciare: niente finte, tutto il tempo.', style2: 'Attacca quasi sempre con il Kurz: attento alle spalle.', style3: 'Finge già dai primi secondi.', style4: 'Attacca senza pausa, soprattutto alle gambe.', style5: 'Veloce, tutte le prese, con finte.', against: 'Contro {name} ({canton}).',
+    title: 'Lotta svizzera', tagline: 'Cinque avversari, un cerchio di segatura.', you: 'Tu',
     canvas: 'Due lottatori si tengono per i pantaloni di lotta in un cerchio di segatura, davanti a uno chalet, una mucca, un lago e le Alpi',
     introTitle: 'Pronto?',
-    introText: "Ognuno tiene i pantaloni di lotta dell'altro: una mano alla cintura dietro (Gurt), l'altra all'orlo arrotolato della gamba (Gestöss). Quando il tuo avversario lampeggia di rosso, annuncia la sua presa: un Kurz, che tira sulle tue spalle, o un Brienzer, che mira alle tue gambe. Para quella presa, poi lancia un Übersprung mentre è stordito: uno per parata, più forte dopo una parata perfetta. Para tardi per una parata perfetta. Dopo un po', finge una presa e passa all'altra. Ogni incontro vinto ti porta all'avversario successivo, più veloce.",
+    introText: "Ognuno tiene i pantaloni di lotta dell'altro: una mano alla cintura dietro (Gurt), l'altra all'orlo arrotolato della gamba (Gestöss). Quando il tuo avversario lampeggia di rosso, annuncia la sua presa: un Kurz, che tira sulle tue spalle, o un Brienzer, che mira alle tue gambe. Para quella presa, poi lancia un Übersprung mentre è stordito: uno per parata, più forte dopo una parata perfetta. Para quando l'anello che si chiude tocca il bersaglio e diventa dorato: parata perfetta. Dopo un po', finge una presa e passa all'altra. Ogni incontro vinto ti porta all'avversario successivo, più veloce e con il suo stile.",
     start: 'Inizia', again: 'Un altro incontro', next: 'Prossimo incontro', restart: "Ricomincia dall'incontro 1",
     youDown: '← Cadi tu', rivalDown: 'Cade {name} →',
     high: 'Kurz', highSub: 'Parare il suo Kurz', low: 'Brienzer', lowSub: 'Parare il suo Brienzer', attack: 'Übersprung', attackSub: 'Quando è stordito', throwHigh: 'Kurz!', throwLow: 'Brienzer!',
     footer: "Una parata nell'ultimo terzo della carica è perfetta: il tuo Übersprung colpisce più forte. Parare troppo presto, o su una finta, ti blocca per un attimo. Dopo 60 secondi senza caduta, l'incontro è pari.",
     blocked: 'Parato', perfect: 'Perfetto!', tooEarly: 'Troppo presto', fooled: 'Finta!', wrongSide: 'Presa sbagliata!', hit: 'Colpito!', missed: 'A vuoto', countered: 'Contrattacco!', through: '{name} passa!',
     winTitle: 'Hai vinto!', winText: '{name} è sulla schiena in {seconds} secondi, con {perfects} parate perfette. Come vuole la tradizione, gli togli la segatura dalla schiena.',
-    championTitle: 'Re della lotta!', championText: 'Dieci incontri, dieci vittorie. Il titolo è tuo.',
+    championTitle: 'Re della lotta!', championText: 'Cinque incontri, cinque vittorie. Il titolo è tuo.',
     lossTitle: 'Vince {name}', lossText: 'Ti toglie la segatura dalla schiena e ti stringe la mano. Leggi la sua presa e aspetta che sia sicura prima di parare.',
     drawTitle: 'Pari', drawText: '60 secondi e nessuno sulla schiena. Onore a entrambi.'
   },
   en: {
     introShort: 'Counter his throws at the right moment, then put him on his back.', rulesTitle: 'Rules',
     sound: 'Sound', volume: 'Volume', player: 'You are', man: 'Man', woman: 'Woman',
-    bout: 'Bout {bout} of 10', against: 'Against {name} ({canton}).',
-    title: 'Swiss wrestling', tagline: 'Ten opponents, one sawdust ring.', you: 'You',
+    bout: 'Bout {bout} of 5', finalBout: 'Final bout (Schlussgang)',
+    style1: 'To start: no fakes, plenty of time.', style2: 'Goes for the Kurz almost every time: watch your shoulders.', style3: 'Fakes from the very first seconds.', style4: 'Attacks without a pause, mostly at the legs.', style5: 'Fast, every throw, with fakes.', against: 'Against {name} ({canton}).',
+    title: 'Swiss wrestling', tagline: 'Five opponents, one sawdust ring.', you: 'You',
     canvas: 'Two Swiss wrestlers holding each other by the shorts in a sawdust ring, in front of a chalet, a cow, a lake and the Alps',
     introTitle: 'Ready?',
-    introText: "Each holds the other's wrestling shorts: one hand on the Gurt, the belt at the back, the other on the Gestöss, the rolled hem of the leg. When your opponent flashes red, he shows his throw: a Kurz, pulling at your shoulders, or a Brienzer, going for your legs. Counter that throw, then go for an Übersprung while he is dizzy: one per counter, stronger after a perfect block. Counter late for a perfect block. After a while, he fakes one throw and switches to the other. Each bout you win takes you to the next, faster opponent.",
+    introText: "Each holds the other's wrestling shorts: one hand on the Gurt, the belt at the back, the other on the Gestöss, the rolled hem of the leg. When your opponent flashes red, he shows his throw: a Kurz, pulling at your shoulders, or a Brienzer, going for your legs. Counter that throw, then go for an Übersprung while he is dizzy: one per counter, stronger after a perfect block. Counter when the closing ring reaches the target and turns gold: a perfect block. After a while, he fakes one throw and switches to the other. Each bout you win takes you to the next opponent, faster and with a style of their own.",
     start: 'Start', again: 'Wrestle again', next: 'Next bout', restart: 'Start over from bout 1',
     youDown: '← You go down', rivalDown: '{name} goes down →',
     high: 'Kurz', highSub: 'Counter his Kurz', low: 'Brienzer', lowSub: 'Counter his Brienzer', attack: 'Übersprung', attackSub: 'When he is dizzy', throwHigh: 'Kurz!', throwLow: 'Brienzer!',
     footer: 'A counter in the last third of the wind-up is perfect: your Übersprung hits harder. Countering too early, or on a fake, leaves you stuck for a moment. After 60 seconds without a throw, the bout is a draw (gestellt).',
     blocked: 'Blocked', perfect: 'Perfect!', tooEarly: 'Too early', fooled: 'Fooled!', wrongSide: 'Wrong throw!', hit: 'Hit!', missed: 'Nothing there', countered: 'Countered!', through: '{name} got through!',
     winTitle: 'You win!', winText: "Plattwurf in {seconds} seconds, with {perfects} perfect blocks. As tradition wants, you brush the sawdust off {name}'s back.",
-    championTitle: 'King of Schwingen!', championText: 'Ten bouts, ten wins. The title is yours.',
+    championTitle: 'King of Schwingen!', championText: 'Five bouts, five wins. The title is yours.',
     lossTitle: '{name} wins', lossText: 'He brushes the sawdust off your back and shakes your hand. Read his throw, and wait for it to settle before you counter.',
     drawTitle: 'Gestellt', drawText: 'Sixty seconds and nobody on their back. A draw: honour to both.'
   }
@@ -292,33 +294,33 @@ const TEXTS_WOMEN = {
     introShort: 'Contre ses prises au bon moment, puis mets-la sur le dos.',
     canvas: 'Deux lutteuses se tiennent par la culotte dans un rond de sciure, devant un chalet, une vache, un lac et les Alpes',
     introTitle: 'Prête ?',
-    introText: "Chacune tient la culotte de l'autre : une main au Gurt, la ceinture dans le dos, l'autre au Gestöss, le bas roulé de la jambe. Quand ton adversaire clignote en rouge, elle annonce sa prise : un Kurz, qui tire sur tes épaules, ou un Brienz, qui vise tes jambes. Contre cette prise, puis lance un saut croisé pendant qu'elle est sonnée : un seul par contre, plus fort après un contre parfait. Contre tard pour un contre parfait. Après un moment, elle feinte une prise et passe à l'autre. Chaque passe gagnée t'amène à l'adversaire suivante, plus rapide.",
+    introText: "Chacune tient la culotte de l'autre : une main au Gurt, la ceinture dans le dos, l'autre au Gestöss, le bas roulé de la jambe. Quand ton adversaire clignote en rouge, elle annonce sa prise : un Kurz, qui tire sur tes épaules, ou un Brienz, qui vise tes jambes. Contre cette prise, puis lance un saut croisé pendant qu'elle est sonnée : un seul par contre, plus fort après un contre parfait. Contre quand l'anneau qui se referme touche la cible et devient doré : contre parfait. Après un moment, elle feinte une prise et passe à l'autre. Chaque passe gagnée t'amène à l'adversaire suivante, plus rapide et avec son propre style.",
     next: 'Adversaire suivante', attackSub: 'Quand elle est sonnée', countered: 'Elle te prend !',
     championTitle: 'Reine de la lutte !',
     lossText: "Elle t'enlève la sciure du dos et te serre la main. Lis sa prise, et attends qu'elle se fixe avant de contrer."
   },
   de: {
     introShort: 'Wehr ihre Schwünge im richtigen Moment ab, dann leg sie auf den Rücken.',
-    tagline: 'Zehn Gegnerinnen, ein Sägemehlring.',
+    tagline: 'Fünf Gegnerinnen, ein Sägemehlring.',
     canvas: 'Zwei Schwingerinnen halten sich an der Zwilchhose im Sägemehlring, vor einem Chalet, einer Kuh, einem See und den Alpen',
-    introText: 'Jede hält die Zwilchhose der anderen: eine Hand am Gurt hinten, die andere am Gestöss, dem umgerollten Hosenbein. Wenn deine Gegnerin rot blinkt, zeigt sie ihren Schwung an: einen Kurz, der an deinen Schultern zieht, oder einen Brienzer, der auf deine Beine zielt. Wehr diesen Schwung ab, dann setz zum Übersprung an, solange sie benommen ist: einer pro Abwehr, stärker nach einer perfekten Abwehr. Wehr spät ab für eine perfekte Abwehr. Nach einer Weile täuscht sie einen Schwung an und wechselt. Jeder gewonnene Gang bringt dich zur nächsten, schnelleren Gegnerin.',
+    introText: 'Jede hält die Zwilchhose der anderen: eine Hand am Gurt hinten, die andere am Gestöss, dem umgerollten Hosenbein. Wenn deine Gegnerin rot blinkt, zeigt sie ihren Schwung an: einen Kurz, der an deinen Schultern zieht, oder einen Brienzer, der auf deine Beine zielt. Wehr diesen Schwung ab, dann setz zum Übersprung an, solange sie benommen ist: einer pro Abwehr, stärker nach einer perfekten Abwehr. Wehr ab, wenn der Ring das Ziel erreicht und golden wird: perfekte Abwehr. Nach einer Weile täuscht sie einen Schwung an und wechselt. Jeder gewonnene Gang bringt dich zur nächsten Gegnerin, schneller und mit eigenem Stil.',
     highSub: 'Ihren Kurz abwehren', lowSub: 'Ihren Brienzer abwehren', attackSub: 'Wenn sie benommen ist',
     championTitle: 'Schwingerkönigin!',
     lossText: 'Sie putzt dir das Sägemehl vom Rücken und gibt dir die Hand. Lies ihren Schwung und warte, bis er feststeht.'
   },
   it: {
     introShort: 'Para le sue prese al momento giusto, poi mettila sulla schiena.',
-    tagline: 'Dieci avversarie, un cerchio di segatura.',
+    tagline: 'Cinque avversarie, un cerchio di segatura.',
     canvas: 'Due lottatrici si tengono per i pantaloni di lotta in un cerchio di segatura, davanti a uno chalet, una mucca, un lago e le Alpi',
     introTitle: 'Pronta?',
-    introText: "Ognuna tiene i pantaloni di lotta dell'altra: una mano alla cintura dietro (Gurt), l'altra all'orlo arrotolato della gamba (Gestöss). Quando la tua avversaria lampeggia di rosso, annuncia la sua presa: un Kurz, che tira sulle tue spalle, o un Brienzer, che mira alle tue gambe. Para quella presa, poi lancia un Übersprung mentre è stordita: uno per parata, più forte dopo una parata perfetta. Para tardi per una parata perfetta. Dopo un po', finge una presa e passa all'altra. Ogni incontro vinto ti porta all'avversaria successiva, più veloce.",
+    introText: "Ognuna tiene i pantaloni di lotta dell'altra: una mano alla cintura dietro (Gurt), l'altra all'orlo arrotolato della gamba (Gestöss). Quando la tua avversaria lampeggia di rosso, annuncia la sua presa: un Kurz, che tira sulle tue spalle, o un Brienzer, che mira alle tue gambe. Para quella presa, poi lancia un Übersprung mentre è stordita: uno per parata, più forte dopo una parata perfetta. Para quando l'anello che si chiude tocca il bersaglio e diventa dorato: parata perfetta. Dopo un po', finge una presa e passa all'altra. Ogni incontro vinto ti porta all'avversaria successiva, più veloce e con il suo stile.",
     attackSub: 'Quando è stordita',
     winText: '{name} è sulla schiena in {seconds} secondi, con {perfects} parate perfette. Come vuole la tradizione, le togli la segatura dalla schiena.',
     championTitle: 'Regina della lotta!', drawText: '60 secondi e nessuna sulla schiena. Onore a entrambe.'
   },
   en: {
     introShort: 'Counter her throws at the right moment, then put her on her back.',
-    introText: "Each holds the other's wrestling shorts: one hand on the Gurt, the belt at the back, the other on the Gestöss, the rolled hem of the leg. When your opponent flashes red, she shows her throw: a Kurz, pulling at your shoulders, or a Brienzer, going for your legs. Counter that throw, then go for an Übersprung while she is dizzy: one per counter, stronger after a perfect block. Counter late for a perfect block. After a while, she fakes one throw and switches to the other. Each bout you win takes you to the next, faster opponent.",
+    introText: "Each holds the other's wrestling shorts: one hand on the Gurt, the belt at the back, the other on the Gestöss, the rolled hem of the leg. When your opponent flashes red, she shows her throw: a Kurz, pulling at your shoulders, or a Brienzer, going for your legs. Counter that throw, then go for an Übersprung while she is dizzy: one per counter, stronger after a perfect block. Counter when the closing ring reaches the target and turns gold: a perfect block. After a while, she fakes one throw and switches to the other. Each bout you win takes you to the next opponent, faster and with a style of their own.",
     highSub: 'Counter her Kurz', lowSub: 'Counter her Brienzer', attackSub: 'When she is dizzy',
     championTitle: 'Queen of Schwingen!',
     lossText: 'She brushes the sawdust off your back and shakes your hand. Read her throw, and wait for it to settle before you counter.'
@@ -350,8 +352,8 @@ function renderPanel() {
   $('restartButton').hidden = !intro || bout === 1;
   document.querySelectorAll('[data-player]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.player === player)));
   if (intro) {
-    $('panelTitle').textContent = t('bout');
-    $('panelText').textContent = t('against') + ' ' + t('introShort');
+    $('panelTitle').textContent = t(bout === BOUTS ? 'finalBout' : 'bout');
+    $('panelText').textContent = t('against') + ' ' + t('style' + bout) + ' ' + t('introShort');
     $('startButton').textContent = t('start');
     return;
   }
@@ -540,6 +542,7 @@ function thump(time, volume) {
 
 const SOUNDS = {
   tell: time => cowbell(time, 1046.5, 0.12),
+  window: time => cowbell(time, 1396.91, 0.1),
   block: time => noiseBurst(time, 0.09, 2500, 0.3, 'bandpass', 0),
   hit: time => thump(time, 0.5),
   strike: time => thump(time, 0.7),
@@ -627,7 +630,8 @@ function startWindup(now) {
   S.phase = 'windup';
   S.phaseStart = now;
   S.phaseEnd = now + S.windup;
-  S.side = Math.random() < 0.5 ? 'high' : 'low';
+  S.side = Math.random() < rules.highChance ? 'high' : 'low';
+  S.windowCued = false;
   S.feint = (now - S.startedAt) / 1000 > rules.feintsAfter && Math.random() < rules.feintChance;
   sound('tell');
 }
@@ -642,6 +646,10 @@ function attackSide(now) {
     return S.side === 'high' ? 'low' : 'high';
   }
   return S.side;
+}
+
+function inPerfectWindow(now) {
+  return !feintPending(now) && S.phaseEnd - now <= S.windup * rules.perfectShare;
 }
 
 function block(side, now) {
@@ -662,7 +670,7 @@ function block(side, now) {
     rivalStrikes(now, t('wrongSide'));
     return;
   }
-  const perfect = S.phaseEnd - now <= S.windup * rules.perfectShare;
+  const perfect = inPerfectWindow(now);
   S.phase = 'dizzy';
   S.phaseStart = now;
   S.phaseEnd = now + (perfect ? rules.dizzyPerfect : rules.dizzy);
@@ -719,6 +727,10 @@ function rivalStrikes(now, text) {
 function update(now, dt) {
   if (!S || !S.running) {
     return;
+  }
+  if (S.phase === 'windup' && !S.windowCued && inPerfectWindow(now)) {
+    S.windowCued = true;
+    sound('window');
   }
   S.stamina = Math.min(100, S.stamina + rules.staminaPerSecond * dt);
   if (now >= S.phaseEnd) {
@@ -1824,22 +1836,31 @@ function signs(now, them) {
   const head = headPosition(posX(1), -1, them);
   if (S.phase === 'windup') {
     const name = t(attackSide(now) === 'high' ? 'throwHigh' : 'throwLow');
+    const golden = inPerfectWindow(now);
     ctx.font = "400 20px 'Archivo Black', Impact, sans-serif";
     const width = ctx.measureText(name).width + 22;
-    ctx.fillStyle = '#e0242c';
+    ctx.fillStyle = golden ? '#ffd84d' : '#e0242c';
     ctx.beginPath();
     ctx.roundRect(head.x - width / 2, head.y - 62, width, 32, 16);
     ctx.fill();
-    ctx.fillStyle = '#fff';
+    ctx.fillStyle = golden ? '#1c1410' : '#fff';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(name, head.x, head.y - 45);
     const target = attackSide(now) === 'high' ? {x: posX(-1) + 44, y: GROUND - 160} : {x: posX(-1) + 30, y: GROUND - 42};
     const pulse = 1 + 0.15 * Math.sin(now / 60);
-    ctx.strokeStyle = '#ff2a2a';
-    ctx.lineWidth = 4;
+    ctx.strokeStyle = golden ? '#ffd84d' : '#ff2a2a';
+    ctx.lineWidth = golden ? 6 : 4;
     ctx.beginPath();
     ctx.arc(target.x, target.y, 20 * pulse, 0, Math.PI * 2);
+    ctx.stroke();
+    // A ring closes in on the target and reaches it when the perfect moment starts.
+    const progress = Math.min(1, (now - S.phaseStart) / S.windup);
+    const closing = 26 + 60 * Math.max(0, 1 - progress / (1 - rules.perfectShare));
+    ctx.strokeStyle = golden ? 'rgba(255,216,77,.95)' : 'rgba(255,255,255,.75)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(target.x, target.y, closing, 0, Math.PI * 2);
     ctx.stroke();
     ctx.strokeStyle = 'rgba(255,255,255,.9)';
     ctx.lineWidth = 2;
