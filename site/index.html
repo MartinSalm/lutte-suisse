@@ -35,9 +35,11 @@ canvas{display:block;width:100%;aspect-ratio:16/9}
 .panel summary{cursor:pointer;font-weight:700;text-align:center;text-decoration:underline}
 .panel details p{margin-top:8px}
 body.playing header p,body.playing footer,body.playing .ends{display:none}
-.levels{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;font-weight:700}
-.levels button{background:rgba(255,255,255,.18);color:#fff;padding:8px 16px;box-shadow:inset 0 0 0 2px #fff}
-.levels button[aria-pressed=true]{background:#fff;color:var(--red)}
+.choice{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;font-weight:700}
+.choice button{background:rgba(255,255,255,.18);color:#fff;padding:8px 16px;box-shadow:inset 0 0 0 2px #fff}
+.choice button[aria-pressed=true]{background:#fff;color:var(--red)}
+.restart{background:none;color:#fff;text-decoration:underline;font-size:14px;min-height:32px;justify-self:center}
+.panel [hidden]{display:none}
 .meter{position:relative;height:18px;margin:14px 0 4px;border-radius:9px;background:linear-gradient(90deg,var(--deep),#fff 50%,var(--deep))}
 .meter b{position:absolute;top:-5px;width:6px;height:28px;margin-left:-3px;border-radius:3px;background:var(--ink);box-shadow:0 0 0 2px #fff}
 .ends{display:flex;justify-content:space-between;font-size:13px;opacity:.9}
@@ -57,7 +59,7 @@ footer{margin-top:16px;font-size:13px;opacity:.85}
 <main>
 <header>
 <h1 data-i18n="title">Lutte suisse</h1>
-<p data-i18n="tagline">Mets Kari sur le dos dans la sciure.</p>
+<p data-i18n="tagline"></p>
 <button id="soundButton" class="sound" type="button"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="waves" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="mute" d="M16 9l6 6M22 9l-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
 <input id="volume" class="volume" type="range" min="0" max="100" step="5">
 <select id="language" aria-label="Langue · Sprache · Lingua · Language">
@@ -70,7 +72,7 @@ footer{margin-top:16px;font-size:13px;opacity:.85}
 <div class="hud">
 <div><span data-i18n="you">Toi</span><div class="bar"><i id="stamina"></i></div></div>
 <div class="clock" id="clock">60 s</div>
-<div class="r">Kari</div>
+<div class="r" id="rivalName"></div>
 </div>
 <div class="stage">
 <canvas id="cv"></canvas>
@@ -78,17 +80,17 @@ footer{margin-top:16px;font-size:13px;opacity:.85}
 <h2 id="panelTitle"></h2>
 <p id="panelText"></p>
 <details id="rules"><summary data-i18n="rulesTitle"></summary><p data-i18n="introText"></p></details>
-<div class="levels" role="group" aria-labelledby="levelLabel">
-<span id="levelLabel" data-i18n="level"></span>
-<button type="button" data-level="easy" data-i18n="easy"></button>
-<button type="button" data-level="normal" data-i18n="normal"></button>
-<button type="button" data-level="hard" data-i18n="hard"></button>
+<div class="choice" id="playerChoice" role="group" aria-labelledby="playerLabel">
+<span id="playerLabel" data-i18n="player"></span>
+<button type="button" data-player="man" data-i18n="man"></button>
+<button type="button" data-player="woman" data-i18n="woman"></button>
 </div>
 <button id="startButton" type="button"></button>
+<button id="restartButton" class="restart" type="button" data-i18n="restart"></button>
 </div>
 </div>
 <div class="meter" aria-hidden="true"><b id="mark"></b></div>
-<div class="ends"><span data-i18n="youDown"></span><span data-i18n="kariDown"></span></div>
+<div class="ends"><span data-i18n="youDown"></span><span data-i18n="rivalDown"></span></div>
 <div class="controls">
 <button id="highButton" type="button"><strong data-i18n="high"></strong><span data-i18n="highSub"></span><span class="keys">↑ / W</span></button>
 <button id="lowButton" type="button"><strong data-i18n="low"></strong><span data-i18n="lowSub"></span><span class="keys">↓ / S</span></button>
@@ -100,32 +102,98 @@ footer{margin-top:16px;font-size:13px;opacity:.85}
 {
 const W = 960, H = 540, GROUND = 470;
 const RULES = {
-  fightSeconds: 60,
-  windupStart: 900, windupMin: 420, windupStep: 45,
-  idleMin: 900, idleMax: 1800,
-  dizzy: 800, dizzyPerfect: 1300, perfectShare: 0.35, blockedTooEarly: 450,
-  feintsAfter: 12, feintChance: 0.35, feintSwitch: 0.45, fooled: 500,
-  kariHit: 15, counterHit: 13, pokeHit: 2,
-  attackCost: 18, staminaPerSecond: 24
+  fightSeconds: 60, perfectShare: 0.35, blockedTooEarly: 450, feintSwitch: 0.45, fooled: 500,
+  counterHit: 12, perfectHit: 20, missStuck: 350, attackCost: 18, staminaPerSecond: 24
 };
-// Easy leaves time to react: long wind-ups, no fakes until late. Hard needs quick reflexes.
-const LEVELS = {
-  easy: {windupStart: 1500, windupMin: 950, windupStep: 30, feintsAfter: 30, feintChance: 0.2, kariHit: 12, dizzy: 1000, dizzyPerfect: 1500},
-  normal: {},
-  hard: {windupStart: 650, windupMin: 300, windupStep: 40, feintsAfter: 5, feintChance: 0.5, kariHit: 18, idleMin: 700, idleMax: 1400}
+// Bout 1 leaves time to react; each bout is quicker, and bout 10 needs fast reflexes.
+const FIRST_BOUT = {windupStart: 1500, windupMin: 950, windupStep: 30, idleMin: 1000, idleMax: 1900, dizzy: 1000, dizzyPerfect: 1500, feintsAfter: 30, feintChance: 0.15, rivalHit: 12};
+const LAST_BOUT = {windupStart: 560, windupMin: 260, windupStep: 45, idleMin: 600, idleMax: 1200, dizzy: 600, dizzyPerfect: 950, feintsAfter: 3, feintChance: 0.55, rivalHit: 20};
+const BOUTS = 10;
+
+function rulesForBout(bout) {
+  const progress = (bout - 1) / (BOUTS - 1);
+  const mixed = {};
+  for (const key of Object.keys(FIRST_BOUT)) {
+    mixed[key] = FIRST_BOUT[key] + (LAST_BOUT[key] - FIRST_BOUT[key]) * progress;
+  }
+  return {...RULES, ...mixed};
+}
+
+const SKINS = {
+  fair: {skin: '#f6d2b4', skinShade: '#e0b090'},
+  light: {skin: '#f0c39a', skinShade: '#d9a57c'},
+  olive: {skin: '#d9a47a', skinShade: '#bd865c'},
+  dark: {skin: '#7a4b30', skinShade: '#5e3722'}
+};
+// Sennenschwinger wear an edelweiss shirt and dark trousers; Turnerschwinger wear white.
+const OUTFITS = {
+  senn: {shirt: '#9cc8e8', shade: '#78a6cc', pattern: true, pants: '#2b2b33', pantsShade: '#1d1d24'},
+  sennDark: {shirt: '#3d6fa3', shade: '#2e5884', pattern: true, pants: '#2b2b33', pantsShade: '#1d1d24'},
+  sennNavy: {shirt: '#24466e', shade: '#1a3454', pattern: true, pants: '#2b2b33', pantsShade: '#1d1d24'},
+  turner: {shirt: '#f7f7f2', shade: '#d6d6cf', pattern: false, pants: '#eeeee8', pantsShade: '#cfcfc8'}
+};
+
+function look(skin, outfit, hair, hairStyle, beard = 'none') {
+  return {...SKINS[skin], ...OUTFITS[outfit], hair, hairStyle, beard};
+}
+
+const PLAYER_LOOKS = {
+  man: look('light', 'senn', '#5a3a22', 'short'),
+  woman: look('light', 'senn', '#7a4a28', 'ponytail')
+};
+// Women wrestle women, as in Frauenschwingen: the ten opponents match the player.
+const RIVALS = {
+  man: [
+    {name: 'Ruedi', canton: 'BE', look: look('light', 'turner', '#6b4423', 'short')},
+    {name: 'Sepp', canton: 'LU', look: look('fair', 'sennDark', '#d9b36a', 'short', 'mustache')},
+    {name: 'Beat', canton: 'ZH', look: look('fair', 'turner', '#b5562b', 'curly')},
+    {name: 'Urs', canton: 'SZ', look: look('light', 'sennNavy', '#8a8580', 'bald', 'beard')},
+    {name: 'Marco', canton: 'TI', look: look('olive', 'turner', '#2a1d14', 'short')},
+    {name: 'Christian', canton: 'FR', look: look('light', 'sennDark', '#1c1410', 'short', 'beard')},
+    {name: 'Samuel', canton: 'AG', look: look('dark', 'turner', '#141010', 'curly')},
+    {name: 'Reto', canton: 'GR', look: look('light', 'sennNavy', '#5a3a22', 'long', 'mustache')},
+    {name: 'Thomas', canton: 'SG', look: look('fair', 'turner', '#e0c080', 'short', 'beard')},
+    {name: 'Matthias', canton: 'BE', look: look('light', 'sennDark', '#3a2616', 'short', 'beard')}
+  ],
+  woman: [
+    {name: 'Vreni', canton: 'BE', look: look('fair', 'turner', '#d9b36a', 'ponytail')},
+    {name: 'Anna', canton: 'LU', look: look('light', 'sennDark', '#6b4423', 'bun')},
+    {name: 'Sarah', canton: 'ZH', look: look('light', 'turner', '#b5562b', 'long')},
+    {name: 'Elsbeth', canton: 'SZ', look: look('fair', 'sennNavy', '#8a8580', 'short')},
+    {name: 'Chiara', canton: 'TI', look: look('olive', 'turner', '#2a1d14', 'ponytail')},
+    {name: 'Léa', canton: 'FR', look: look('light', 'sennDark', '#5a3a22', 'bun')},
+    {name: 'Naomi', canton: 'AG', look: look('dark', 'turner', '#141010', 'curly')},
+    {name: 'Seraina', canton: 'GR', look: look('light', 'sennNavy', '#1c1410', 'long')},
+    {name: 'Martina', canton: 'SG', look: look('fair', 'turner', '#e0c080', 'ponytail')},
+    {name: 'Barbara', canton: 'BE', look: look('light', 'sennDark', '#3a2616', 'bun')}
+  ]
 };
 const THROW_LANDING = 0.72;
-const LEVEL_KEY = 'lutte-suisse-level';
-let level = 'normal';
+const BOUT_KEY = 'lutte-suisse-bout';
+const PLAYER_KEY = 'lutte-suisse-player';
+let bout = 1;
+let player = 'man';
 try {
-  const savedLevel = localStorage.getItem(LEVEL_KEY);
-  if (LEVELS[savedLevel]) {
-    level = savedLevel;
+  const savedBout = Number(localStorage.getItem(BOUT_KEY));
+  if (savedBout >= 1 && savedBout <= BOUTS) {
+    bout = savedBout;
+  }
+  if (RIVALS[localStorage.getItem(PLAYER_KEY)]) {
+    player = localStorage.getItem(PLAYER_KEY);
   }
 } catch {
-  // Storage unavailable: normal until the visitor picks another level.
+  // Storage unavailable: bout 1 as a man until the visitor chooses.
 }
-let rules = {...RULES, ...LEVELS[level]};
+let rival = RIVALS[player][bout - 1];
+let rules = rulesForBout(bout);
+
+function save(key, value) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Storage unavailable: the choice lasts until the page closes.
+  }
+}
 const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
 const $ = id => document.getElementById(id);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -147,67 +215,113 @@ function shake(now, power) {
 const TEXTS = {
   fr: {
     introShort: 'Contre ses prises au bon moment, puis mets-le sur le dos.', rulesTitle: 'Règles',
-    sound: 'Son', volume: 'Volume',
-    level: 'Difficulté', easy: 'Facile', normal: 'Normal', hard: 'Difficile',
-    title: 'Lutte suisse', tagline: 'Mets Kari sur le dos dans la sciure.', you: 'Toi',
+    sound: 'Son', volume: 'Volume', player: 'Tu es', man: 'Lutteur', woman: 'Lutteuse',
+    bout: 'Passe {bout} sur 10', against: 'Face à {name} ({canton}).',
+    title: 'Lutte suisse', tagline: 'Dix adversaires, un rond de sciure.', you: 'Toi',
     canvas: 'Deux lutteurs se tiennent par la culotte dans un rond de sciure, devant un chalet, une vache, un lac et les Alpes',
     introTitle: 'Prêt ?',
-    introText: "Chacun tient la culotte de l'autre : une main au Gurt, la ceinture dans le dos, l'autre au Gestöss, le bas roulé de la jambe. Quand Kari clignote en rouge, il annonce sa prise : un Kurz, qui tire sur tes épaules, ou un Brienz, qui vise tes jambes. Contre cette prise, puis lance un saut croisé pendant qu'il est sonné. Contre tard pour un contre parfait. Après un moment, il feinte une prise et passe à l'autre.",
-    start: 'Commencer', again: 'Encore une passe', youDown: '← Tu tombes', kariDown: 'Kari tombe →',
+    introText: "Chacun tient la culotte de l'autre : une main au Gurt, la ceinture dans le dos, l'autre au Gestöss, le bas roulé de la jambe. Quand ton adversaire clignote en rouge, il annonce sa prise : un Kurz, qui tire sur tes épaules, ou un Brienz, qui vise tes jambes. Contre cette prise, puis lance un saut croisé pendant qu'il est sonné : un seul par contre, plus fort après un contre parfait. Contre tard pour un contre parfait. Après un moment, il feinte une prise et passe à l'autre. Chaque passe gagnée t'amène à l'adversaire suivant, plus rapide.",
+    start: 'Commencer', again: 'Encore une passe', next: 'Adversaire suivant', restart: 'Recommencer à la passe 1',
+    youDown: '← Tu tombes', rivalDown: '{name} tombe →',
     high: 'Kurz', highSub: 'Contrer son Kurz', low: 'Brienz', lowSub: 'Contrer son Brienz', attack: 'Saut croisé', attackSub: 'Quand il est sonné', throwHigh: 'Kurz !', throwLow: 'Brienz !',
-    footer: "Un contre dans le dernier tiers de son élan est parfait : il reste sonné plus longtemps. Contrer trop tôt, ou sur une feinte, te fige un instant. Kari attaque de plus en plus vite. Après 60 secondes sans chute, la passe est nulle.",
-    blocked: 'Contré', perfect: 'Parfait !', tooEarly: 'Trop tôt', fooled: 'Feinte !', wrongSide: 'Mauvaise prise !', hit: 'Touché !', countered: 'Il te prend !', through: 'Kari passe !',
-    winTitle: 'Gagné !', winText: 'Kari est sur le dos en {seconds} secondes, avec {perfects} contres parfaits. Comme le veut la tradition, tu lui enlèves la sciure du dos.',
-    lossTitle: 'Kari gagne', lossText: "Il t'enlève la sciure du dos et te serre la main. Lis sa prise, et attends qu'elle se fixe avant de contrer.",
+    footer: "Un contre dans le dernier tiers de l'élan est parfait : ton saut croisé frappe plus fort. Contrer trop tôt, ou sur une feinte, te fige un instant. Après 60 secondes sans chute, la passe est nulle.",
+    blocked: 'Contré', perfect: 'Parfait !', tooEarly: 'Trop tôt', fooled: 'Feinte !', wrongSide: 'Mauvaise prise !', hit: 'Touché !', missed: 'Dans le vide', countered: 'Il te prend !', through: '{name} passe !',
+    winTitle: 'Gagné !', winText: '{name} est sur le dos en {seconds} secondes, avec {perfects} contres parfaits. Comme le veut la tradition, tu lui enlèves la sciure du dos.',
+    championTitle: 'Roi de la lutte !', championText: 'Dix passes, dix adversaires sur le dos. Le titre est à toi.',
+    lossTitle: '{name} gagne', lossText: "Il t'enlève la sciure du dos et te serre la main. Lis sa prise, et attends qu'elle se fixe avant de contrer.",
     drawTitle: 'Passe nulle', drawText: '60 secondes et personne sur le dos. Honneur aux deux.'
   },
   de: {
     introShort: 'Wehr seine Schwünge im richtigen Moment ab, dann leg ihn auf den Rücken.', rulesTitle: 'Regeln',
-    sound: 'Ton', volume: 'Lautstärke',
-    level: 'Schwierigkeit', easy: 'Leicht', normal: 'Mittel', hard: 'Schwer',
-    title: 'Schwingen', tagline: 'Leg Kari flach auf den Rücken ins Sägemehl.', you: 'Du',
+    sound: 'Ton', volume: 'Lautstärke', player: 'Du bist', man: 'Schwinger', woman: 'Schwingerin',
+    bout: 'Gang {bout} von 10', against: 'Gegen {name} ({canton}).',
+    title: 'Schwingen', tagline: 'Zehn Gegner, ein Sägemehlring.', you: 'Du',
     canvas: 'Zwei Schwinger halten sich an der Zwilchhose im Sägemehlring, vor einem Chalet, einer Kuh, einem See und den Alpen',
     introTitle: 'Bereit?',
-    introText: 'Jeder hält die Zwilchhose des anderen: eine Hand am Gurt hinten, die andere am Gestöss, dem umgerollten Hosenbein. Wenn Kari rot blinkt, zeigt er seinen Schwung an: einen Kurz, der an deinen Schultern zieht, oder einen Brienzer, der auf deine Beine zielt. Wehr diesen Schwung ab, dann setz zum Übersprung an, solange er benommen ist. Wehr spät ab für eine perfekte Abwehr. Nach einer Weile täuscht er einen Schwung an und wechselt.',
-    start: 'Los', again: 'Nochmals schwingen', youDown: '← Du liegst', kariDown: 'Kari liegt →',
+    introText: 'Jeder hält die Zwilchhose des anderen: eine Hand am Gurt hinten, die andere am Gestöss, dem umgerollten Hosenbein. Wenn dein Gegner rot blinkt, zeigt er seinen Schwung an: einen Kurz, der an deinen Schultern zieht, oder einen Brienzer, der auf deine Beine zielt. Wehr diesen Schwung ab, dann setz zum Übersprung an, solange er benommen ist: einer pro Abwehr, stärker nach einer perfekten Abwehr. Wehr spät ab für eine perfekte Abwehr. Nach einer Weile täuscht er einen Schwung an und wechselt. Jeder gewonnene Gang bringt dich zum nächsten, schnelleren Gegner.',
+    start: 'Los', again: 'Nochmals schwingen', next: 'Nächster Gang', restart: 'Von Gang 1 beginnen',
+    youDown: '← Du liegst', rivalDown: '{name} liegt →',
     high: 'Kurz', highSub: 'Seinen Kurz abwehren', low: 'Brienzer', lowSub: 'Seinen Brienzer abwehren', attack: 'Übersprung', attackSub: 'Wenn er benommen ist', throwHigh: 'Kurz!', throwLow: 'Brienzer!',
-    footer: 'Eine Abwehr im letzten Drittel seines Anlaufs ist perfekt: Er bleibt länger benommen. Zu früh oder auf eine Finte abwehren hält dich kurz fest. Kari greift immer schneller an. Nach 60 Sekunden ohne Wurf ist der Gang gestellt.',
-    blocked: 'Abgewehrt', perfect: 'Perfekt!', tooEarly: 'Zu früh', fooled: 'Finte!', wrongSide: 'Falscher Schwung!', hit: 'Treffer!', countered: 'Gekontert!', through: 'Kari kommt durch!',
-    winTitle: 'Gewonnen!', winText: 'Plattwurf nach {seconds} Sekunden, mit {perfects} perfekten Abwehren. Wie es der Brauch will, putzt du Kari das Sägemehl vom Rücken.',
-    lossTitle: 'Kari gewinnt', lossText: 'Er putzt dir das Sägemehl vom Rücken und gibt dir die Hand. Lies seinen Schwung und warte, bis er feststeht.',
-    drawTitle: 'Gestellt', drawText: '60 Sekunden und keiner auf dem Rücken. Ehre beiden.'
+    footer: 'Eine Abwehr im letzten Drittel des Anlaufs ist perfekt: Dein Übersprung trifft stärker. Zu früh oder auf eine Finte abwehren hält dich kurz fest. Nach 60 Sekunden ohne Wurf ist der Gang gestellt.',
+    blocked: 'Abgewehrt', perfect: 'Perfekt!', tooEarly: 'Zu früh', fooled: 'Finte!', wrongSide: 'Falscher Schwung!', hit: 'Treffer!', missed: 'Ins Leere', countered: 'Gekontert!', through: '{name} kommt durch!',
+    winTitle: 'Gewonnen!', winText: 'Plattwurf nach {seconds} Sekunden, mit {perfects} perfekten Abwehren. Wie es der Brauch will, putzt du {name} das Sägemehl vom Rücken.',
+    championTitle: 'Schwingerkönig!', championText: 'Zehn Gänge, zehn Plattwürfe. Der Titel gehört dir.',
+    lossTitle: '{name} gewinnt', lossText: 'Er putzt dir das Sägemehl vom Rücken und gibt dir die Hand. Lies seinen Schwung und warte, bis er feststeht.',
+    drawTitle: 'Gestellt', drawText: '60 Sekunden und niemand auf dem Rücken. Ehre beiden.'
   },
   it: {
     introShort: 'Para le sue prese al momento giusto, poi mettilo sulla schiena.', rulesTitle: 'Regole',
-    sound: 'Audio', volume: 'Volume',
-    level: 'Difficoltà', easy: 'Facile', normal: 'Normale', hard: 'Difficile',
-    title: 'Lotta svizzera', tagline: 'Metti Kari sulla schiena nella segatura.', you: 'Tu',
+    sound: 'Audio', volume: 'Volume', player: 'Sei', man: 'Lottatore', woman: 'Lottatrice',
+    bout: 'Incontro {bout} di 10', against: 'Contro {name} ({canton}).',
+    title: 'Lotta svizzera', tagline: 'Dieci avversari, un cerchio di segatura.', you: 'Tu',
     canvas: 'Due lottatori si tengono per i pantaloni di lotta in un cerchio di segatura, davanti a uno chalet, una mucca, un lago e le Alpi',
     introTitle: 'Pronto?',
-    introText: "Ognuno tiene i pantaloni di lotta dell'altro: una mano alla cintura dietro (Gurt), l'altra all'orlo arrotolato della gamba (Gestöss). Quando Kari lampeggia di rosso, annuncia la sua presa: un Kurz, che tira sulle tue spalle, o un Brienzer, che mira alle tue gambe. Para quella presa, poi lancia un Übersprung mentre è stordito. Para tardi per una parata perfetta. Dopo un po', finge una presa e passa all'altra.",
-    start: 'Inizia', again: 'Un altro incontro', youDown: '← Cadi tu', kariDown: 'Cade Kari →',
+    introText: "Ognuno tiene i pantaloni di lotta dell'altro: una mano alla cintura dietro (Gurt), l'altra all'orlo arrotolato della gamba (Gestöss). Quando il tuo avversario lampeggia di rosso, annuncia la sua presa: un Kurz, che tira sulle tue spalle, o un Brienzer, che mira alle tue gambe. Para quella presa, poi lancia un Übersprung mentre è stordito: uno per parata, più forte dopo una parata perfetta. Para tardi per una parata perfetta. Dopo un po', finge una presa e passa all'altra. Ogni incontro vinto ti porta all'avversario successivo, più veloce.",
+    start: 'Inizia', again: 'Un altro incontro', next: 'Prossimo incontro', restart: "Ricomincia dall'incontro 1",
+    youDown: '← Cadi tu', rivalDown: 'Cade {name} →',
     high: 'Kurz', highSub: 'Parare il suo Kurz', low: 'Brienzer', lowSub: 'Parare il suo Brienzer', attack: 'Übersprung', attackSub: 'Quando è stordito', throwHigh: 'Kurz!', throwLow: 'Brienzer!',
-    footer: "Una parata nell'ultimo terzo della sua carica è perfetta: resta stordito più a lungo. Parare troppo presto, o su una finta, ti blocca per un attimo. Kari attacca sempre più veloce. Dopo 60 secondi senza caduta, l'incontro è pari.",
-    blocked: 'Parato', perfect: 'Perfetto!', tooEarly: 'Troppo presto', fooled: 'Finta!', wrongSide: 'Presa sbagliata!', hit: 'Colpito!', countered: 'Contrattacco!', through: 'Kari passa!',
-    winTitle: 'Hai vinto!', winText: 'Kari è sulla schiena in {seconds} secondi, con {perfects} parate perfette. Come vuole la tradizione, gli togli la segatura dalla schiena.',
-    lossTitle: 'Vince Kari', lossText: 'Ti toglie la segatura dalla schiena e ti stringe la mano. Leggi la sua presa e aspetta che sia sicura prima di parare.',
+    footer: "Una parata nell'ultimo terzo della carica è perfetta: il tuo Übersprung colpisce più forte. Parare troppo presto, o su una finta, ti blocca per un attimo. Dopo 60 secondi senza caduta, l'incontro è pari.",
+    blocked: 'Parato', perfect: 'Perfetto!', tooEarly: 'Troppo presto', fooled: 'Finta!', wrongSide: 'Presa sbagliata!', hit: 'Colpito!', missed: 'A vuoto', countered: 'Contrattacco!', through: '{name} passa!',
+    winTitle: 'Hai vinto!', winText: '{name} è sulla schiena in {seconds} secondi, con {perfects} parate perfette. Come vuole la tradizione, gli togli la segatura dalla schiena.',
+    championTitle: 'Re della lotta!', championText: 'Dieci incontri, dieci vittorie. Il titolo è tuo.',
+    lossTitle: 'Vince {name}', lossText: 'Ti toglie la segatura dalla schiena e ti stringe la mano. Leggi la sua presa e aspetta che sia sicura prima di parare.',
     drawTitle: 'Pari', drawText: '60 secondi e nessuno sulla schiena. Onore a entrambi.'
   },
   en: {
     introShort: 'Counter his throws at the right moment, then put him on his back.', rulesTitle: 'Rules',
-    sound: 'Sound', volume: 'Volume',
-    level: 'Difficulty', easy: 'Easy', normal: 'Normal', hard: 'Hard',
-    title: 'Swiss wrestling', tagline: 'Throw Kari flat on his back in the sawdust.', you: 'You',
+    sound: 'Sound', volume: 'Volume', player: 'You are', man: 'Man', woman: 'Woman',
+    bout: 'Bout {bout} of 10', against: 'Against {name} ({canton}).',
+    title: 'Swiss wrestling', tagline: 'Ten opponents, one sawdust ring.', you: 'You',
     canvas: 'Two Swiss wrestlers holding each other by the shorts in a sawdust ring, in front of a chalet, a cow, a lake and the Alps',
     introTitle: 'Ready?',
-    introText: "Each holds the other's wrestling shorts: one hand on the Gurt, the belt at the back, the other on the Gestöss, the rolled hem of the leg. When Kari flashes red, he shows his throw: a Kurz, pulling at your shoulders, or a Brienzer, going for your legs. Counter that throw, then go for an Übersprung while he is dizzy. Counter late for a perfect block. After a while, he fakes one throw and switches to the other.",
-    start: 'Start', again: 'Wrestle again', youDown: '← You go down', kariDown: 'Kari goes down →',
+    introText: "Each holds the other's wrestling shorts: one hand on the Gurt, the belt at the back, the other on the Gestöss, the rolled hem of the leg. When your opponent flashes red, he shows his throw: a Kurz, pulling at your shoulders, or a Brienzer, going for your legs. Counter that throw, then go for an Übersprung while he is dizzy: one per counter, stronger after a perfect block. Counter late for a perfect block. After a while, he fakes one throw and switches to the other. Each bout you win takes you to the next, faster opponent.",
+    start: 'Start', again: 'Wrestle again', next: 'Next bout', restart: 'Start over from bout 1',
+    youDown: '← You go down', rivalDown: '{name} goes down →',
     high: 'Kurz', highSub: 'Counter his Kurz', low: 'Brienzer', lowSub: 'Counter his Brienzer', attack: 'Übersprung', attackSub: 'When he is dizzy', throwHigh: 'Kurz!', throwLow: 'Brienzer!',
-    footer: 'A counter in the last third of his wind-up is perfect: he stays dizzy longer. Countering too early, or on a fake, leaves you stuck for a moment. Kari attacks faster as the fight goes on. After 60 seconds without a throw, the bout is a draw (gestellt).',
-    blocked: 'Blocked', perfect: 'Perfect!', tooEarly: 'Too early', fooled: 'Fooled!', wrongSide: 'Wrong throw!', hit: 'Hit!', countered: 'Countered!', through: 'Kari got through!',
-    winTitle: 'You win!', winText: "Plattwurf in {seconds} seconds, with {perfects} perfect blocks. As tradition wants, you brush the sawdust off Kari's back.",
-    lossTitle: 'Kari wins', lossText: 'He brushes the sawdust off your back and shakes your hand. Read his throw, and wait for it to settle before you counter.',
-    drawTitle: 'Gestellt', drawText: 'Sixty seconds and nobody on his back. A draw: honour to both.'
+    footer: 'A counter in the last third of the wind-up is perfect: your Übersprung hits harder. Countering too early, or on a fake, leaves you stuck for a moment. After 60 seconds without a throw, the bout is a draw (gestellt).',
+    blocked: 'Blocked', perfect: 'Perfect!', tooEarly: 'Too early', fooled: 'Fooled!', wrongSide: 'Wrong throw!', hit: 'Hit!', missed: 'Nothing there', countered: 'Countered!', through: '{name} got through!',
+    winTitle: 'You win!', winText: "Plattwurf in {seconds} seconds, with {perfects} perfect blocks. As tradition wants, you brush the sawdust off {name}'s back.",
+    championTitle: 'King of Schwingen!', championText: 'Ten bouts, ten wins. The title is yours.',
+    lossTitle: '{name} wins', lossText: 'He brushes the sawdust off your back and shakes your hand. Read his throw, and wait for it to settle before you counter.',
+    drawTitle: 'Gestellt', drawText: 'Sixty seconds and nobody on their back. A draw: honour to both.'
+  }
+};
+// When the player is a woman, so is every opponent: only the texts with a pronoun or an ending change.
+const TEXTS_WOMEN = {
+  fr: {
+    introShort: 'Contre ses prises au bon moment, puis mets-la sur le dos.',
+    canvas: 'Deux lutteuses se tiennent par la culotte dans un rond de sciure, devant un chalet, une vache, un lac et les Alpes',
+    introTitle: 'Prête ?',
+    introText: "Chacune tient la culotte de l'autre : une main au Gurt, la ceinture dans le dos, l'autre au Gestöss, le bas roulé de la jambe. Quand ton adversaire clignote en rouge, elle annonce sa prise : un Kurz, qui tire sur tes épaules, ou un Brienz, qui vise tes jambes. Contre cette prise, puis lance un saut croisé pendant qu'elle est sonnée : un seul par contre, plus fort après un contre parfait. Contre tard pour un contre parfait. Après un moment, elle feinte une prise et passe à l'autre. Chaque passe gagnée t'amène à l'adversaire suivante, plus rapide.",
+    next: 'Adversaire suivante', attackSub: 'Quand elle est sonnée', countered: 'Elle te prend !',
+    championTitle: 'Reine de la lutte !',
+    lossText: "Elle t'enlève la sciure du dos et te serre la main. Lis sa prise, et attends qu'elle se fixe avant de contrer."
+  },
+  de: {
+    introShort: 'Wehr ihre Schwünge im richtigen Moment ab, dann leg sie auf den Rücken.',
+    tagline: 'Zehn Gegnerinnen, ein Sägemehlring.',
+    canvas: 'Zwei Schwingerinnen halten sich an der Zwilchhose im Sägemehlring, vor einem Chalet, einer Kuh, einem See und den Alpen',
+    introText: 'Jede hält die Zwilchhose der anderen: eine Hand am Gurt hinten, die andere am Gestöss, dem umgerollten Hosenbein. Wenn deine Gegnerin rot blinkt, zeigt sie ihren Schwung an: einen Kurz, der an deinen Schultern zieht, oder einen Brienzer, der auf deine Beine zielt. Wehr diesen Schwung ab, dann setz zum Übersprung an, solange sie benommen ist: einer pro Abwehr, stärker nach einer perfekten Abwehr. Wehr spät ab für eine perfekte Abwehr. Nach einer Weile täuscht sie einen Schwung an und wechselt. Jeder gewonnene Gang bringt dich zur nächsten, schnelleren Gegnerin.',
+    highSub: 'Ihren Kurz abwehren', lowSub: 'Ihren Brienzer abwehren', attackSub: 'Wenn sie benommen ist',
+    championTitle: 'Schwingerkönigin!',
+    lossText: 'Sie putzt dir das Sägemehl vom Rücken und gibt dir die Hand. Lies ihren Schwung und warte, bis er feststeht.'
+  },
+  it: {
+    introShort: 'Para le sue prese al momento giusto, poi mettila sulla schiena.',
+    tagline: 'Dieci avversarie, un cerchio di segatura.',
+    canvas: 'Due lottatrici si tengono per i pantaloni di lotta in un cerchio di segatura, davanti a uno chalet, una mucca, un lago e le Alpi',
+    introTitle: 'Pronta?',
+    introText: "Ognuna tiene i pantaloni di lotta dell'altra: una mano alla cintura dietro (Gurt), l'altra all'orlo arrotolato della gamba (Gestöss). Quando la tua avversaria lampeggia di rosso, annuncia la sua presa: un Kurz, che tira sulle tue spalle, o un Brienzer, che mira alle tue gambe. Para quella presa, poi lancia un Übersprung mentre è stordita: uno per parata, più forte dopo una parata perfetta. Para tardi per una parata perfetta. Dopo un po', finge una presa e passa all'altra. Ogni incontro vinto ti porta all'avversaria successiva, più veloce.",
+    attackSub: 'Quando è stordita',
+    winText: '{name} è sulla schiena in {seconds} secondi, con {perfects} parate perfette. Come vuole la tradizione, le togli la segatura dalla schiena.',
+    championTitle: 'Regina della lotta!', drawText: '60 secondi e nessuna sulla schiena. Onore a entrambe.'
+  },
+  en: {
+    introShort: 'Counter her throws at the right moment, then put her on her back.',
+    introText: "Each holds the other's wrestling shorts: one hand on the Gurt, the belt at the back, the other on the Gestöss, the rolled hem of the leg. When your opponent flashes red, she shows her throw: a Kurz, pulling at your shoulders, or a Brienzer, going for your legs. Counter that throw, then go for an Übersprung while she is dizzy: one per counter, stronger after a perfect block. Counter late for a perfect block. After a while, she fakes one throw and switches to the other. Each bout you win takes you to the next, faster opponent.",
+    highSub: 'Counter her Kurz', lowSub: 'Counter her Brienzer', attackSub: 'When she is dizzy',
+    championTitle: 'Queen of Schwingen!',
+    lossText: 'She brushes the sawdust off your back and shakes your hand. Read her throw, and wait for it to settle before you counter.'
   }
 };
 // The key "language" is the one the other games on helvetigames.ch use, so one choice applies everywhere.
@@ -223,22 +337,29 @@ try {
 }
 
 function t(key, values = {}) {
-  return TEXTS[language][key].replace(/\{(\w+)\}/g, (match, name) => values[name]);
+  const women = player === 'woman' ? TEXTS_WOMEN[language] : {};
+  const text = women[key] ?? TEXTS[language][key];
+  const filled = {name: rival.name, canton: rival.canton, bout, ...values};
+  return text.replace(/\{(\w+)\}/g, (match, name) => filled[name]);
 }
 
 function renderPanel() {
-  if (!S || !S.over) {
-    $('panelTitle').textContent = t('introTitle');
-    $('panelText').textContent = t('introShort');
-    $('rules').hidden = false;
+  const intro = !S || !S.over;
+  $('rules').hidden = !intro;
+  $('playerChoice').hidden = !intro;
+  $('restartButton').hidden = !intro || bout === 1;
+  document.querySelectorAll('[data-player]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.player === player)));
+  if (intro) {
+    $('panelTitle').textContent = t('bout');
+    $('panelText').textContent = t('against') + ' ' + t('introShort');
     $('startButton').textContent = t('start');
     return;
   }
-  $('rules').hidden = true;
   const seconds = Math.round((S.endedAt - S.startedAt) / 1000);
-  $('panelTitle').textContent = t(S.over + 'Title');
-  $('panelText').textContent = t(S.over + 'Text', {seconds, perfects: S.perfects});
-  $('startButton').textContent = t('again');
+  const result = S.over === 'win' && S.champion ? 'champion' : S.over;
+  $('panelTitle').textContent = t(result + 'Title');
+  $('panelText').textContent = t(result + 'Text', {seconds, perfects: S.perfects});
+  $('startButton').textContent = t({win: 'next', champion: 'restart'}[result] ?? 'again');
 }
 
 function applyLanguage() {
@@ -248,6 +369,7 @@ function applyLanguage() {
     element.textContent = t(element.dataset.i18n);
   });
   cv.setAttribute('aria-label', t('canvas'));
+  $('rivalName').textContent = rival.name;
   renderSoundButton();
   $('language').value = language;
   renderPanel();
@@ -485,7 +607,7 @@ function newFight(now) {
   return {
     running: true, over: null, bal: 0, stamina: 100, startedAt: now, endedAt: 0,
     phase: 'idle', phaseStart: now, phaseEnd: now + randomIdle(), windup: rules.windupStart,
-    side: 'high', feint: false, stuckUntil: 0, perfects: 0
+    side: 'high', feint: false, stuckUntil: 0, perfects: 0, perfectCounter: false, champion: false
   };
 }
 
@@ -537,13 +659,14 @@ function block(side, now) {
     return;
   }
   if (side !== attackSide(now)) {
-    kariStrikes(now, t('wrongSide'));
+    rivalStrikes(now, t('wrongSide'));
     return;
   }
   const perfect = S.phaseEnd - now <= S.windup * rules.perfectShare;
   S.phase = 'dizzy';
   S.phaseStart = now;
   S.phaseEnd = now + (perfect ? rules.dizzyPerfect : rules.dizzy);
+  S.perfectCounter = perfect;
   S.windup = Math.max(rules.windupMin, S.windup - rules.windupStep);
   if (perfect) {
     S.perfects++;
@@ -558,8 +681,12 @@ function attack(now) {
     return;
   }
   S.stamina -= rules.attackCost;
+  // One Übersprung per counter: after it, the opponent recovers, so pressing again does nothing.
   if (S.phase === 'dizzy') {
-    pushBalance(rules.counterHit);
+    pushBalance(S.perfectCounter ? rules.perfectHit : rules.counterHit);
+    S.phase = 'idle';
+    S.phaseStart = now;
+    S.phaseEnd = now + randomIdle();
     anim = {kind: 'hit', t0: now, dur: 420};
     shake(now, 5);
     dust(posX(1), 12);
@@ -568,16 +695,17 @@ function attack(now) {
     sound('hit');
     sound('cheer');
   } else if (S.phase === 'windup') {
-    kariStrikes(now, t('countered'));
+    rivalStrikes(now, t('countered'));
   } else {
-    pushBalance(rules.pokeHit);
+    S.stuckUntil = now + rules.missStuck;
     anim = {kind: 'poke', t0: now, dur: 220};
+    popup(t('missed'), '#ffffff', -1);
   }
   checkEnd(now);
 }
 
-function kariStrikes(now, text) {
-  pushBalance(-rules.kariHit);
+function rivalStrikes(now, text) {
+  pushBalance(-rules.rivalHit);
   sound('strike');
   anim = {kind: 'strike', t0: now, dur: 420, side: S.phase === 'windup' ? attackSide(now) : 'high'};
   shake(now, 7);
@@ -597,7 +725,7 @@ function update(now, dt) {
     if (S.phase === 'idle') {
       startWindup(now);
     } else if (S.phase === 'windup') {
-      kariStrikes(now, t('through'));
+      rivalStrikes(now, t('through'));
     } else {
       S.phase = 'idle';
       S.phaseStart = now;
@@ -621,6 +749,11 @@ function checkEnd(now) {
   }
   S.running = false;
   S.endedAt = now;
+  if (S.over === 'win') {
+    S.champion = bout === BOUTS;
+    bout = S.champion ? 1 : bout + 1;
+    save(BOUT_KEY, bout);
+  }
   if (S.over !== 'draw') {
     anim = {kind: 'throw', t0: now, dur: reduced ? 1 : 2200, landed: false};
     dust(S.over === 'win' ? posX(1) + 70 : posX(-1) - 70, 30);
@@ -639,7 +772,9 @@ function start() {
   if (ready) {
     ready.context.resume();
   }
-  rules = {...RULES, ...LEVELS[level]};
+  rival = RIVALS[player][bout - 1];
+  rules = rulesForBout(bout);
+  $('rivalName').textContent = rival.name;
   S = newFight(performance.now());
   shownBal = 0;
   anim = null;
@@ -1281,11 +1416,6 @@ function crowd(now) {
 
 // ---------- wrestlers ----------
 const JUTE = '#c9a66b', JUTE_DARK = '#a5844d', ARM = 40;
-const LOOKS = {
-  you: {shirt: '#9cc8e8', shade: '#78a6cc', pattern: '#fff', pants: '#2b2b33', pantsShade: '#1d1d24', skin: '#f0c39a', skinShade: '#d9a57c', hair: '#5a3a22'},
-  kari: {shirt: '#f7f7f2', shade: '#d6d6cf', pattern: null, pants: '#eeeee8', pantsShade: '#cfcfc8', skin: '#e8b48a', skinShade: '#cc9670', hair: '#2a1d14'}
-};
-
 function segment(points, width, color) {
   ctx.strokeStyle = color;
   ctx.lineWidth = width;
@@ -1412,7 +1542,43 @@ function wrestler(x, dir, look, pose) {
   dot(24.5, -90, 3.6, look.skin);
   dot(24, -88.5, 1.4, 'rgba(0,0,0,.15)');
   segment([[19, -82.5], [23, -83.5]], 1.4, 'rgba(90,40,30,.55)');
-  // Short hair: over the top and the back down to the nape, with an uneven fringe at the front.
+  facialHair(look);
+  hair(look);
+  ctx.beginPath();
+  ctx.fillStyle = look.skin;
+  ctx.ellipse(3, -91.5, 3.4, 4.6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  dot(3.3, -91.5, 1.7, look.skinShade);
+  segment([[14, -97.5], [21, -96.5]], 2.2, look.hair);
+  dot(18, -92, 1.6, '#1c1410');
+  ctx.restore();
+  ctx.restore();
+}
+
+// Head frame: the face looks toward +x, the top of the head is toward -y.
+function hair(look) {
+  ctx.fillStyle = look.hair;
+  if (look.hairStyle === 'bald') {
+    ctx.beginPath();
+    ctx.moveTo(9, -97);
+    ctx.quadraticCurveTo(-4, -101, -5.5, -93);
+    ctx.quadraticCurveTo(-5, -86, -2, -84);
+    ctx.lineTo(1, -86);
+    ctx.quadraticCurveTo(1, -93, 9, -95);
+    ctx.closePath();
+    ctx.fill();
+    dot(13, -103, 3.5, 'rgba(255,255,255,.22)');
+    return;
+  }
+  if (look.hairStyle === 'long') {
+    limb([[-3, -97], [-7, -86], [-6, -74]], [12, 12, 8], look.hair);
+  } else if (look.hairStyle === 'ponytail') {
+    limb([[-4, -100], [-12, -97], [-16, -86], [-15, -76]], [8, 8, 6, 3], look.hair);
+    dot(-5, -100, 3, '#c8102e');
+  } else if (look.hairStyle === 'bun') {
+    dot(-4, -104, 7, look.hair);
+  }
+  // Short cut over the top and the back down to the nape, with an uneven fringe at the front.
   ctx.fillStyle = look.hair;
   ctx.beginPath();
   ctx.moveTo(22, -100);
@@ -1428,16 +1594,30 @@ function wrestler(x, dir, look, pose) {
   ctx.lineTo(20, -102);
   ctx.closePath();
   ctx.fill();
+  if (look.hairStyle === 'curly') {
+    for (let step = 0; step <= 8; step++) {
+      const angle = Math.PI * (0.95 + step * 0.13);
+      dot(10 + Math.cos(angle) * 15, -93 + Math.sin(angle) * 14.5, 4.2, look.hair);
+    }
+  }
   segment([[3, -104], [13, -106.5]], 2, 'rgba(255,255,255,.14)');
-  ctx.beginPath();
-  ctx.fillStyle = look.skin;
-  ctx.ellipse(3, -91.5, 3.4, 4.6, 0, 0, Math.PI * 2);
-  ctx.fill();
-  dot(3.3, -91.5, 1.7, look.skinShade);
-  segment([[14, -97.5], [21, -96.5]], 2.2, look.hair);
-  dot(18, -92, 1.6, '#1c1410');
-  ctx.restore();
-  ctx.restore();
+}
+
+function facialHair(look) {
+  if (look.beard === 'beard') {
+    ctx.fillStyle = look.hair;
+    ctx.beginPath();
+    ctx.moveTo(5, -89);
+    ctx.quadraticCurveTo(7, -78, 17, -78);
+    ctx.quadraticCurveTo(25.5, -79, 25.5, -86);
+    ctx.lineTo(22.5, -85);
+    ctx.quadraticCurveTo(17, -82, 11, -87);
+    ctx.closePath();
+    ctx.fill();
+    segment([[18, -85.5], [24.5, -87]], 2.4, look.hair);
+  } else if (look.beard === 'mustache') {
+    segment([[18, -85.5], [24.5, -87]], 2.6, look.hair);
+  }
 }
 
 function edelweiss(x, y) {
@@ -1549,40 +1729,40 @@ function keyframes(progress, points) {
 function poses(now) {
   const breath = reduced ? 0 : Math.sin(now / 900) * 0.03;
   const you = {bend: 0.78 + breath, lift: 0, fall: 0, step: reduced ? 0 : Math.sin(now / 420) * 2, kick: 0, cheer: false, flash: 0, kneel: 0, sink: 0, shift: 0, tilt: 0};
-  const kari = {bend: 0.78 - breath, lift: 0, fall: 0, step: reduced ? 0 : Math.sin(now / 470 + 1) * 2, kick: 0, cheer: false, flash: 0, kneel: 0, sink: 0, shift: 0, tilt: 0};
+  const them = {bend: 0.78 - breath, lift: 0, fall: 0, step: reduced ? 0 : Math.sin(now / 470 + 1) * 2, kick: 0, cheer: false, flash: 0, kneel: 0, sink: 0, shift: 0, tilt: 0};
   if (!S) {
-    return {you, kari};
+    return {you, them};
   }
   if (S.running && S.phase === 'windup') {
     const k = Math.min(1, (now - S.phaseStart) / S.windup);
     // Kurz: he pulls you up and toward him by the belt. Brienzer: his leg goes inside yours and tips you back.
     if (attackSide(now) === 'high') {
-      kari.bend -= 0.22 * k;
+      them.bend -= 0.22 * k;
       you.lift = 10 * k;
       you.tilt = -0.1 * k;
       you.bend -= 0.08 * k;
     } else {
-      kari.bend += 0.12 * k;
-      kari.kick = k;
+      them.bend += 0.12 * k;
+      them.kick = k;
       you.tilt = 0.08 * k;
     }
-    kari.flash = 0.6 + 0.4 * Math.sin(now / 40);
+    them.flash = 0.6 + 0.4 * Math.sin(now / 40);
   }
   if (S.running && S.phase === 'dizzy') {
-    kari.bend = 0.45;
-    kari.tilt = reduced ? 0 : Math.sin(now / 150) * 0.06;
+    them.bend = 0.45;
+    them.tilt = reduced ? 0 : Math.sin(now / 150) * 0.06;
   }
   if (anim && anim.kind !== 'throw') {
     const pulse = Math.sin(Math.PI * Math.min(1, (now - anim.t0) / anim.dur));
     if (anim.kind === 'strike' && anim.side === 'high') {
-      kari.bend -= 0.3 * pulse;
-      kari.step = 8 * pulse;
+      them.bend -= 0.3 * pulse;
+      them.step = 8 * pulse;
       you.lift = 34 * pulse;
       you.tilt = -0.18 * pulse;
       you.bend -= 0.25 * pulse;
     } else if (anim.kind === 'strike') {
-      kari.kick = pulse;
-      kari.bend += 0.15 * pulse;
+      them.kick = pulse;
+      them.bend += 0.15 * pulse;
       you.tilt = 0.25 * pulse;
       you.lift = 6 * pulse;
     } else if (anim.kind === 'hit') {
@@ -1590,19 +1770,19 @@ function poses(now) {
       you.lift = 16 * pulse;
       you.step = 16 * pulse;
       you.bend -= 0.2 * pulse;
-      kari.lift = 22 * pulse;
-      kari.tilt = 0.22 * pulse;
-      kari.bend -= 0.2 * pulse;
+      them.lift = 22 * pulse;
+      them.tilt = 0.22 * pulse;
+      them.bend -= 0.2 * pulse;
     } else {
       you.bend += 0.08 * pulse;
     }
   }
   if (S.over === 'draw') {
     you.bend = 0.2;
-    kari.bend = 0.2;
+    them.bend = 0.2;
   } else if (S.over) {
     const progress = anim && anim.kind === 'throw' ? Math.min(1, (now - anim.t0) / anim.dur) : 1;
-    const [winner, loser] = S.over === 'win' ? [you, kari] : [kari, you];
+    const [winner, loser] = S.over === 'win' ? [you, them] : [them, you];
     const throwSide = S.over === 'win' ? 1 : -1;
     const [winnerBase, loserBase] = S.over === 'win' ? [posX(-1), posX(1)] : [posX(1), posX(-1)];
     const winnerTarget = W / 2 - throwSide * 10 - winnerBase, loserTarget = W / 2 - throwSide * 80 - loserBase;
@@ -1620,7 +1800,7 @@ function poses(now) {
     const airborne = progress > 0.18 && progress < THROW_LANDING;
     loser.kick = airborne && !reduced ? 0.6 + 0.4 * Math.sin(now / 55) : 0;
   }
-  return {you, kari};
+  return {you, them};
 }
 
 // Poses move toward their target a little each frame, so the wrestlers flow instead of jumping.
@@ -1629,7 +1809,7 @@ function smooth(target) {
     shown = structuredClone(target);
     return shown;
   }
-  for (const who of ['you', 'kari']) {
+  for (const who of ['you', 'them']) {
     for (const [key, value] of Object.entries(target[who])) {
       shown[who][key] = typeof value === 'number' ? shown[who][key] + (value - shown[who][key]) * 0.3 : value;
     }
@@ -1637,11 +1817,11 @@ function smooth(target) {
   return shown;
 }
 
-function signs(now, kari) {
+function signs(now, them) {
   if (!S || !S.running) {
     return;
   }
-  const head = headPosition(posX(1), -1, kari);
+  const head = headPosition(posX(1), -1, them);
   if (S.phase === 'windup') {
     const name = t(attackSide(now) === 'high' ? 'throwHigh' : 'throwLow');
     ctx.font = "400 20px 'Archivo Black', Impact, sans-serif";
@@ -1733,7 +1913,7 @@ function frame(now) {
   flag(now);
   cow(now);
   crowd(now);
-  const {you, kari} = smooth(poses(now));
+  const {you, them} = smooth(poses(now));
   if (anim && anim.kind === 'throw' && !anim.landed && now - anim.t0 >= anim.dur * THROW_LANDING) {
     anim.landed = true;
     const loserX = W / 2 - (S.over === 'win' ? 1 : -1) * 80;
@@ -1746,15 +1926,16 @@ function frame(now) {
   ctx.ellipse(W / 2 + shownBal * 1.2, GROUND + 2, 120, 12, 0, 0, Math.PI * 2);
   ctx.fill();
   const sway = reduced ? 0 : Math.sin(now / 650) * 3;
-  const youX = posX(-1) + sway + you.shift, kariX = posX(1) + sway + kari.shift;
-  const youFrames = frames(youX, 1, you), kariFrames = frames(kariX, -1, kari);
-  arms(kariFrames, youFrames, -1, LOOKS.kari, kari, 'far');
-  wrestler(kariX, -1, LOOKS.kari, kari);
-  arms(youFrames, kariFrames, 1, LOOKS.you, you, 'far');
-  wrestler(youX, 1, LOOKS.you, you);
-  arms(kariFrames, youFrames, -1, LOOKS.kari, kari, 'near');
-  arms(youFrames, kariFrames, 1, LOOKS.you, you, 'near');
-  signs(now, kari);
+  const youX = posX(-1) + sway + you.shift, rivalX = posX(1) + sway + them.shift;
+  const youFrames = frames(youX, 1, you), rivalFrames = frames(rivalX, -1, them);
+  const youLook = PLAYER_LOOKS[player];
+  arms(rivalFrames, youFrames, -1, rival.look, them, 'far');
+  wrestler(rivalX, -1, rival.look, them);
+  arms(youFrames, rivalFrames, 1, youLook, you, 'far');
+  wrestler(youX, 1, youLook, you);
+  arms(rivalFrames, youFrames, -1, rival.look, them, 'near');
+  arms(youFrames, rivalFrames, 1, youLook, you, 'near');
+  signs(now, them);
   drawParticles();
   drawPopups(now);
   renderHud(now);
@@ -1809,17 +1990,19 @@ $('language').addEventListener('change', () => {
   }
   applyLanguage();
 });
-document.querySelectorAll('[data-level]').forEach(button => {
-  button.setAttribute('aria-pressed', String(button.dataset.level === level));
+document.querySelectorAll('[data-player]').forEach(button => {
   button.addEventListener('click', () => {
-    level = button.dataset.level;
-    try {
-      localStorage.setItem(LEVEL_KEY, level);
-    } catch {
-      // Storage unavailable: the choice lasts until the page closes.
-    }
-    document.querySelectorAll('[data-level]').forEach(other => other.setAttribute('aria-pressed', String(other === button)));
+    player = button.dataset.player;
+    save(PLAYER_KEY, player);
+    rival = RIVALS[player][bout - 1];
+    applyLanguage();
   });
+});
+$('restartButton').addEventListener('click', () => {
+  bout = 1;
+  save(BOUT_KEY, bout);
+  rival = RIVALS[player][0];
+  applyLanguage();
 });
 applyLanguage();
 requestAnimationFrame(frame);
