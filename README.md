@@ -14,7 +14,7 @@ docker build -t lutte-suisse . && docker run --rm -p 127.0.0.1:8003:8080 lutte-s
 
 ## The game
 
-A live fight against five opponents in a row. You are the wrestler on the left; choose to play a man or a woman on the start screen. Women wrestle women, as in Frauenschwingen, so each choice has its own five opponents, each with a name, a canton, a face and an outfit (edelweiss shirt and dark trousers for the Sennenschwinger, white for the Turnerschwinger). Each holds the other's Zwilchhose (culotte, pantaloni di lotta): one hand on the Gurt, the belt at the back, the other on the Gestöss, the rolled hem of the leg.
+A live fight against five opponents in a row. You are the wrestler on the left; choose to play a man or a woman on the start screen. Women wrestle women, as in Frauenschwingen, so each choice has its own five opponents, each with a name, a canton, a face, a height and build, and an outfit (edelweiss shirt and dark trousers for the Sennenschwinger, white for the Turnerschwinger). Each holds the other's Zwilchhose (culotte, pantaloni di lotta): one hand on the Gurt, the belt at the back, the other on the Gestöss, the rolled hem of the leg.
 
 | Button | Keys | When |
 |---|---|---|
@@ -29,21 +29,21 @@ A live fight against five opponents in a row. You are the wrestler on the left; 
 
 Push the balance all the way to the opponent's side to throw them flat on their back. After 60 seconds without a throw, the fight is a draw (gestellt).
 
-Five bouts (Gänge): winning one brings the next opponent, losing or a draw means trying the same one again. Progress is remembered, and the start screen can restart from bout 1. Each bout is quicker than the last, and each opponent has a style:
+Five bouts (Gänge): winning one brings the next opponent, losing or a draw means trying the same one again. Progress is remembered. Every screen between bouts can restart from bout 1 or switch between man and woman. Each bout is quicker than the last, and each opponent has a style:
 
 | Bout | Wind-up at the start | Style |
 |---|---|---|
 | 1 | 1.5 s | No fakes, plenty of time |
-| 2 | 1.27 s | Kurz four times out of five |
-| 3 | 1.03 s | Fakes from the second second |
-| 4 | 0.8 s | Almost no pause between attacks, mostly Brienzer |
-| 5, the Schlussgang | 0.56 s, down to 0.26 s | Everything, with fakes |
+| 2 | 1.31 s | Kurz four times out of five |
+| 3 | 1.11 s | Fakes from the second second |
+| 4 | 0.92 s | Almost no pause between attacks, mostly Brienzer |
+| 5, the Schlussgang | 0.72 s, down to 0.38 s | Everything, with fakes |
 
 Winning the Schlussgang, the name of the final bout at a Swiss wrestling festival, makes you Schwingerkönig or Schwingerkönigin, the festival winner's real title.
 
 Kurz, Brienzer and Übersprung are three of the main Schwingen throws (the federation's manuals). Schwingen has no names for blocks, so the buttons are named after the throw you counter.
 
-Sound: an alphorn tune, cowbells and fight sounds, all made in the browser with the Web Audio API (no audio files). The speaker button mutes it; on a computer, a slider next to it sets the volume. Both are remembered.
+Sound: an alphorn tune during the fight, a short alphorn jingle at the end (rising for a win, falling for a loss), cowbells and fight sounds, all made in the browser with the Web Audio API (no audio files). The speaker button mutes it; on a computer, a slider next to it sets the volume. Both are remembered.
 
 On a phone, pressing start hides the text, shows a closer view of the ring with bigger buttons, and asks for full screen (Android; iPhone Safari doesn't allow it for a page).
 

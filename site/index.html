@@ -107,7 +107,7 @@ const RULES = {
 };
 // Bout 1 leaves time to react; each bout is quicker, and the last needs fast reflexes.
 const FIRST_BOUT = {windupStart: 1500, windupMin: 950, windupStep: 30, idleMin: 1000, idleMax: 1900, dizzy: 1000, dizzyPerfect: 1500, feintsAfter: 30, feintChance: 0.15, rivalHit: 12};
-const LAST_BOUT = {windupStart: 560, windupMin: 260, windupStep: 45, idleMin: 600, idleMax: 1200, dizzy: 600, dizzyPerfect: 950, feintsAfter: 3, feintChance: 0.55, rivalHit: 20};
+const LAST_BOUT = {windupStart: 720, windupMin: 380, windupStep: 40, idleMin: 700, idleMax: 1300, dizzy: 750, dizzyPerfect: 1150, feintsAfter: 6, feintChance: 0.4, rivalHit: 17};
 const BOUTS = 5;
 // Each opponent also has a style: what changes between bouts besides the speed.
 const STYLES = [
@@ -141,8 +141,9 @@ const OUTFITS = {
   turner: {shirt: '#f7f7f2', shade: '#d6d6cf', pattern: false, pants: '#eeeee8', pantsShade: '#cfcfc8'}
 };
 
-function look(skin, outfit, hair, hairStyle, beard = 'none') {
-  return {...SKINS[skin], ...OUTFITS[outfit], hair, hairStyle, beard};
+// height and weight stretch the whole body from the feet: 1 is the player's size.
+function look(skin, outfit, hair, hairStyle, beard = 'none', height = 1, weight = 1) {
+  return {...SKINS[skin], ...OUTFITS[outfit], hair, hairStyle, beard, height, weight};
 }
 
 const PLAYER_LOOKS = {
@@ -152,18 +153,18 @@ const PLAYER_LOOKS = {
 // Women wrestle women, as in Frauenschwingen: the five opponents match the player.
 const RIVALS = {
   man: [
-    {name: 'Ruedi', canton: 'BE', look: look('light', 'turner', '#6b4423', 'short')},
-    {name: 'Sepp', canton: 'LU', look: look('fair', 'sennDark', '#d9b36a', 'short', 'mustache')},
-    {name: 'Urs', canton: 'SZ', look: look('light', 'sennNavy', '#8a8580', 'bald', 'beard')},
-    {name: 'Samuel', canton: 'AG', look: look('dark', 'turner', '#141010', 'curly')},
-    {name: 'Matthias', canton: 'BE', look: look('light', 'sennDark', '#3a2616', 'short', 'beard')}
+    {name: 'Ruedi', canton: 'BE', look: look('light', 'turner', '#6b4423', 'short', 'none', 1, 1.05)},
+    {name: 'Sepp', canton: 'LU', look: look('fair', 'sennDark', '#d9b36a', 'short', 'mustache', 0.94, 1.18)},
+    {name: 'Urs', canton: 'SZ', look: look('light', 'sennNavy', '#8a8580', 'bald', 'beard', 1.02, 1.32)},
+    {name: 'Samuel', canton: 'AG', look: look('dark', 'turner', '#141010', 'curly', 'none', 1.12, 0.96)},
+    {name: 'Matthias', canton: 'BE', look: look('light', 'sennDark', '#3a2616', 'short', 'beard', 1.1, 1.22)}
   ],
   woman: [
-    {name: 'Vreni', canton: 'BE', look: look('fair', 'turner', '#d9b36a', 'ponytail')},
-    {name: 'Sarah', canton: 'ZH', look: look('light', 'turner', '#b5562b', 'long')},
-    {name: 'Chiara', canton: 'TI', look: look('olive', 'turner', '#2a1d14', 'ponytail')},
-    {name: 'Naomi', canton: 'AG', look: look('dark', 'turner', '#141010', 'curly')},
-    {name: 'Barbara', canton: 'BE', look: look('light', 'sennDark', '#3a2616', 'bun')}
+    {name: 'Vreni', canton: 'BE', look: look('fair', 'turner', '#d9b36a', 'ponytail', 'none', 0.97, 1)},
+    {name: 'Sarah', canton: 'ZH', look: look('light', 'turner', '#b5562b', 'long', 'none', 1.06, 0.92)},
+    {name: 'Chiara', canton: 'TI', look: look('olive', 'turner', '#2a1d14', 'ponytail', 'none', 0.93, 1.12)},
+    {name: 'Naomi', canton: 'AG', look: look('dark', 'turner', '#141010', 'curly', 'none', 1.08, 1.06)},
+    {name: 'Barbara', canton: 'BE', look: look('light', 'sennDark', '#3a2616', 'bun', 'none', 1.05, 1.25)}
   ]
 };
 const THROW_LANDING = 0.72;
@@ -348,8 +349,7 @@ function t(key, values = {}) {
 function renderPanel() {
   const intro = !S || !S.over;
   $('rules').hidden = !intro;
-  $('playerChoice').hidden = !intro;
-  $('restartButton').hidden = !intro || bout === 1;
+  $('restartButton').hidden = bout === 1;
   document.querySelectorAll('[data-player]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.player === player)));
   if (intro) {
     $('panelTitle').textContent = t(bout === BOUTS ? 'finalBout' : 'bout');
@@ -481,7 +481,7 @@ function cowbell(time, pitch, volume) {
 }
 
 function scheduleMusic() {
-  if (!soundOn) {
+  if (!soundOn || !S || !S.running) {
     return;
   }
   const {context} = audio;
@@ -498,6 +498,27 @@ function scheduleMusic() {
     }
     audio.nextBeat += beats * BEAT;
     audio.beat++;
+  }
+}
+
+// Played once at the end of a bout: rising for a win, falling for a loss.
+const JINGLES = {
+  win: [[8, 0.5], [10, 0.5], [12, 0.5], [16, 1.5], [12, 0.5], [16, 2.5]],
+  loss: [[10, 1], [9, 1], [8, 1], [6, 3]],
+  draw: [[8, 1], [10, 1], [8, 2]]
+};
+
+function jingle(result) {
+  if (!soundOn || !audio) {
+    return;
+  }
+  let time = audio.context.currentTime + 0.05;
+  for (const [harmonic, beats] of JINGLES[result]) {
+    alphorn(harmonic, time, beats * BEAT * 0.8);
+    time += beats * BEAT * 0.8;
+  }
+  if (result === 'win') {
+    BELL_NOTES.forEach((note, i) => cowbell(audio.context.currentTime + 0.3 + i * 0.35, note, 0.12));
   }
 }
 
@@ -774,6 +795,10 @@ function checkEnd(now) {
 }
 
 function showEnd() {
+  if (!S || !S.over) {
+    return;
+  }
+  jingle(S.over);
   document.body.classList.remove('playing');
   renderPanel();
   $('panel').hidden = false;
@@ -783,6 +808,8 @@ function start() {
   const ready = ensureAudio();
   if (ready) {
     ready.context.resume();
+    ready.beat = 0;
+    ready.nextBeat = 0;
   }
   rival = RIVALS[player][bout - 1];
   rules = rulesForBout(bout);
@@ -1484,6 +1511,7 @@ function wrestler(x, dir, look, pose) {
   ctx.translate(x, GROUND - pose.lift + pose.sink);
   ctx.scale(dir, 1);
   ctx.rotate(-pose.fall * Math.PI / 2 - pose.tilt);
+  ctx.scale(look.weight, look.height);
   if (pose.flash) {
     ctx.shadowColor = `rgba(255,30,30,${pose.flash})`;
     ctx.shadowBlur = 24;
@@ -1640,8 +1668,8 @@ function edelweiss(x, y) {
   dot(x, y, 1.3, '#f2c94c');
 }
 
-function frames(x, dir, pose) {
-  const base = new DOMMatrix().translate(x, GROUND - pose.lift + pose.sink).scale(dir, 1).rotate(-pose.fall * 90 - pose.tilt * 180 / Math.PI);
+function frames(x, dir, pose, build) {
+  const base = new DOMMatrix().translate(x, GROUND - pose.lift + pose.sink).scale(dir, 1).rotate(-pose.fall * 90 - pose.tilt * 180 / Math.PI).scale(build.weight, build.height);
   return {base, torso: base.translate(0, -100).rotate(pose.bend * 180 / Math.PI)};
 }
 
@@ -1721,9 +1749,12 @@ function arms(own, other, dir, look, pose, which) {
   arm(shoulder, hand, near && !pose.cheer, near ? look.shirt : look.shade, near ? look.skin : look.skinShade);
 }
 
-function headPosition(x, dir, pose) {
+function headPosition(x, dir, pose, build) {
   const b = pose.bend;
-  return {x: x + dir * (10 * Math.cos(b) + 92 * Math.sin(b)), y: GROUND - pose.lift - 100 - (92 * Math.cos(b) - 10 * Math.sin(b))};
+  return {
+    x: x + dir * build.weight * (10 * Math.cos(b) + 92 * Math.sin(b)),
+    y: GROUND - pose.lift - build.height * (100 + 92 * Math.cos(b) - 10 * Math.sin(b))
+  };
 }
 
 // Value at progress, eased between [time, value] points.
@@ -1833,7 +1864,7 @@ function signs(now, them) {
   if (!S || !S.running) {
     return;
   }
-  const head = headPosition(posX(1), -1, them);
+  const head = headPosition(posX(1), -1, them, rival.look);
   if (S.phase === 'windup') {
     const name = t(attackSide(now) === 'high' ? 'throwHigh' : 'throwLow');
     const golden = inPerfectWindow(now);
@@ -1948,7 +1979,7 @@ function frame(now) {
   ctx.fill();
   const sway = reduced ? 0 : Math.sin(now / 650) * 3;
   const youX = posX(-1) + sway + you.shift, rivalX = posX(1) + sway + them.shift;
-  const youFrames = frames(youX, 1, you), rivalFrames = frames(rivalX, -1, them);
+  const youFrames = frames(youX, 1, you, PLAYER_LOOKS[player]), rivalFrames = frames(rivalX, -1, them, rival.look);
   const youLook = PLAYER_LOOKS[player];
   arms(rivalFrames, youFrames, -1, rival.look, them, 'far');
   wrestler(rivalX, -1, rival.look, them);
@@ -2015,16 +2046,21 @@ document.querySelectorAll('[data-player]').forEach(button => {
   button.addEventListener('click', () => {
     player = button.dataset.player;
     save(PLAYER_KEY, player);
-    rival = RIVALS[player][bout - 1];
-    applyLanguage();
+    backToStart();
   });
 });
 $('restartButton').addEventListener('click', () => {
   bout = 1;
   save(BOUT_KEY, bout);
-  rival = RIVALS[player][0];
-  applyLanguage();
+  backToStart();
 });
+
+// From any screen, back to the start screen of the current bout.
+function backToStart() {
+  S = null;
+  rival = RIVALS[player][bout - 1];
+  applyLanguage();
+}
 applyLanguage();
 requestAnimationFrame(frame);
 }
