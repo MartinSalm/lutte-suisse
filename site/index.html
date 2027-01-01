@@ -170,6 +170,10 @@ const RIVALS = {
 const THROW_LANDING = 0.72;
 const BOUT_KEY = 'lutte-suisse-bout';
 const PLAYER_KEY = 'lutte-suisse-player';
+// Set once the player wins the Schlussgang: from then on, the player wears the oak-leaf wreath and the bull stays in the meadow.
+const CROWN_KEY = 'lutte-suisse-crowned';
+let crowned = false;
+let crownedAt = 0;
 let bout = 1;
 let player = 'man';
 try {
@@ -177,6 +181,7 @@ try {
   if (savedBout >= 1 && savedBout <= BOUTS) {
     bout = savedBout;
   }
+  crowned = localStorage.getItem(CROWN_KEY) === 'yes';
   if (RIVALS[localStorage.getItem(PLAYER_KEY)]) {
     player = localStorage.getItem(PLAYER_KEY);
   }
@@ -227,7 +232,7 @@ const TEXTS = {
     footer: "Un contre dans le dernier tiers de l'élan est parfait : ton saut croisé frappe plus fort. Contrer trop tôt, ou sur une feinte, te fige un instant. Après 60 secondes sans chute, la passe est nulle.",
     blocked: 'Contré', perfect: 'Parfait !', tooEarly: 'Trop tôt', fooled: 'Feinte !', wrongSide: 'Mauvaise prise !', hit: 'Touché !', missed: 'Dans le vide', countered: 'Il te prend !', through: '{name} passe !',
     winTitle: 'Gagné !', winText: '{name} est sur le dos en {seconds} secondes, avec {perfects} contres parfaits. Comme le veut la tradition, tu lui enlèves la sciure du dos.',
-    championTitle: 'Roi de la lutte !', championText: 'Cinq passes, cinq adversaires sur le dos. Le titre est à toi.',
+    championTitle: 'Roi de la lutte !', championText: 'Cinq passes, cinq adversaires sur le dos. Comme à la Fête fédérale, tu gagnes la couronne de feuilles de chêne et le taureau du vainqueur, le Muni.',
     lossTitle: '{name} gagne', lossText: "Il t'enlève la sciure du dos et te serre la main. Lis sa prise, et attends qu'elle se fixe avant de contrer.",
     drawTitle: 'Passe nulle', drawText: '60 secondes et personne sur le dos. Honneur aux deux.'
   },
@@ -246,7 +251,7 @@ const TEXTS = {
     footer: 'Eine Abwehr im letzten Drittel des Anlaufs ist perfekt: Dein Übersprung trifft stärker. Zu früh oder auf eine Finte abwehren hält dich kurz fest. Nach 60 Sekunden ohne Wurf ist der Gang gestellt.',
     blocked: 'Abgewehrt', perfect: 'Perfekt!', tooEarly: 'Zu früh', fooled: 'Finte!', wrongSide: 'Falscher Schwung!', hit: 'Treffer!', missed: 'Ins Leere', countered: 'Gekontert!', through: '{name} kommt durch!',
     winTitle: 'Gewonnen!', winText: 'Plattwurf nach {seconds} Sekunden, mit {perfects} perfekten Abwehren. Wie es der Brauch will, putzt du {name} das Sägemehl vom Rücken.',
-    championTitle: 'Schwingerkönig!', championText: 'Fünf Gänge, fünf Plattwürfe. Der Titel gehört dir.',
+    championTitle: 'Schwingerkönig!', championText: 'Fünf Gänge, fünf Plattwürfe. Wie am Eidgenössischen bekommst du den Eichenlaubkranz und den Siegermuni.',
     lossTitle: '{name} gewinnt', lossText: 'Er putzt dir das Sägemehl vom Rücken und gibt dir die Hand. Lies seinen Schwung und warte, bis er feststeht.',
     drawTitle: 'Gestellt', drawText: '60 Sekunden und niemand auf dem Rücken. Ehre beiden.'
   },
@@ -265,7 +270,7 @@ const TEXTS = {
     footer: "Una parata nell'ultimo terzo della carica è perfetta: il tuo Übersprung colpisce più forte. Parare troppo presto, o su una finta, ti blocca per un attimo. Dopo 60 secondi senza caduta, l'incontro è pari.",
     blocked: 'Parato', perfect: 'Perfetto!', tooEarly: 'Troppo presto', fooled: 'Finta!', wrongSide: 'Presa sbagliata!', hit: 'Colpito!', missed: 'A vuoto', countered: 'Contrattacco!', through: '{name} passa!',
     winTitle: 'Hai vinto!', winText: '{name} è sulla schiena in {seconds} secondi, con {perfects} parate perfette. Come vuole la tradizione, gli togli la segatura dalla schiena.',
-    championTitle: 'Re della lotta!', championText: 'Cinque incontri, cinque vittorie. Il titolo è tuo.',
+    championTitle: 'Re della lotta!', championText: 'Cinque incontri, cinque vittorie. Come alla Festa federale, vinci la corona di foglie di quercia e il toro del vincitore, il Muni.',
     lossTitle: 'Vince {name}', lossText: 'Ti toglie la segatura dalla schiena e ti stringe la mano. Leggi la sua presa e aspetta che sia sicura prima di parare.',
     drawTitle: 'Pari', drawText: '60 secondi e nessuno sulla schiena. Onore a entrambi.'
   },
@@ -284,7 +289,7 @@ const TEXTS = {
     footer: 'A counter in the last third of the wind-up is perfect: your Übersprung hits harder. Countering too early, or on a fake, leaves you stuck for a moment. After 60 seconds without a throw, the bout is a draw (gestellt).',
     blocked: 'Blocked', perfect: 'Perfect!', tooEarly: 'Too early', fooled: 'Fooled!', wrongSide: 'Wrong throw!', hit: 'Hit!', missed: 'Nothing there', countered: 'Countered!', through: '{name} got through!',
     winTitle: 'You win!', winText: "Plattwurf in {seconds} seconds, with {perfects} perfect blocks. As tradition wants, you brush the sawdust off {name}'s back.",
-    championTitle: 'King of Schwingen!', championText: 'Five bouts, five wins. The title is yours.',
+    championTitle: 'King of Schwingen!', championText: 'Five bouts, five wins. As at the Federal Festival, you get the oak-leaf wreath and the winner\'s bull, the Muni.',
     lossTitle: '{name} wins', lossText: 'He brushes the sawdust off your back and shakes your hand. Read his throw, and wait for it to settle before you counter.',
     drawTitle: 'Gestellt', drawText: 'Sixty seconds and nobody on their back. A draw: honour to both.'
   }
@@ -784,6 +789,11 @@ function checkEnd(now) {
   S.endedAt = now;
   if (S.over === 'win') {
     S.champion = bout === BOUTS;
+    if (S.champion) {
+      crownedAt = crowned ? 0 : now;
+      crowned = true;
+      save(CROWN_KEY, 'yes');
+    }
     bout = S.champion ? 1 : bout + 1;
     save(BOUT_KEY, bout);
   }
@@ -1212,6 +1222,29 @@ function flag(t) {
   }
 }
 
+// Flowers between the horns and along the bell strap, and a brass ring in the nose.
+function garland(t) {
+  const colors = ['#e0242c', '#ffffff', '#f2c94c'];
+  [[82, -124], [88, -128], [94, -129], [100, -126]].forEach(([px, py], i) => flower(px, py, colors[i % 3]));
+  for (let i = 0; i < 7; i++) {
+    const share = i / 6;
+    flower(72 + 14 * share - 6 * Math.sin(share * Math.PI), -112 + 38 * share, colors[i % 3]);
+  }
+  ctx.strokeStyle = '#d4a83a';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(110, -74, 4, 0, Math.PI * 2);
+  ctx.stroke();
+}
+
+function flower(x, y, color) {
+  for (let i = 0; i < 5; i++) {
+    const angle = i * Math.PI * 0.4;
+    dot(x + Math.cos(angle) * 3, y + Math.sin(angle) * 3, 2.4, color);
+  }
+  dot(x, y, 1.6, '#f2a01c');
+}
+
 function cowLeg(top, knee, foot, widths, color) {
   const [upper, middle, lower] = widths;
   ctx.fillStyle = color;
@@ -1234,10 +1267,12 @@ function cowLeg(top, knee, foot, widths, color) {
   ctx.fill();
 }
 
-function cow(t) {
+// The Simmental cow in the meadow; as a bull (the winner's Muni) it has darker patches, a nose ring and flowers.
+function cow(t, x = 868, y = 414, size = -0.8, bull = false) {
+  const patch = bull ? '#6e3416' : '#9a4d22';
   ctx.save();
-  ctx.translate(868, 414);
-  ctx.scale(-0.8, 0.8);
+  ctx.translate(x, y);
+  ctx.scale(size, Math.abs(size));
   ctx.fillStyle = 'rgba(30,50,20,.3)';
   ctx.beginPath();
   ctx.ellipse(4, 0, 92, 9, 0, 0, Math.PI * 2);
@@ -1270,7 +1305,7 @@ function cow(t) {
   ctx.fill(body);
   ctx.save();
   ctx.clip(body);
-  ctx.fillStyle = '#9a4d22';
+  ctx.fillStyle = patch;
   [[-50, -92, 30, 18, 0.3], [6, -98, 24, 14, -0.2], [36, -76, 18, 16, 0.6], [-14, -60, 16, 8, 0]].forEach(([px, py, rx, ry, r]) => {
     ctx.beginPath();
     ctx.ellipse(px, py, rx, ry, r, 0, Math.PI * 2);
@@ -1285,16 +1320,18 @@ function cow(t) {
   ctx.restore();
   ctx.save();
   ctx.clip(neck);
-  ctx.fillStyle = '#9a4d22';
+  ctx.fillStyle = patch;
   ctx.beginPath();
   ctx.ellipse(50, -96, 14, 12, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 
-  ctx.fillStyle = '#eab0a4';
-  ctx.beginPath();
-  ctx.ellipse(-28, -46, 11, 7, 0, 0, Math.PI * 2);
-  ctx.fill();
+  if (!bull) {
+    ctx.fillStyle = '#eab0a4';
+    ctx.beginPath();
+    ctx.ellipse(-28, -46, 11, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
   cowLeg([-40, -60], [-50, -30], [-42, -7], [13, 6.5, 5], '#f3ede2');
   cowLeg([36, -58], [38, -30], [38, -7], [10, 6, 4.5], '#f3ede2');
 
@@ -1332,7 +1369,7 @@ function cow(t) {
   ctx.beginPath();
   ctx.ellipse(112, -82 + chew, 1.6, 2.4, -0.3, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#9a4d22';
+  ctx.fillStyle = patch;
   ctx.beginPath();
   ctx.ellipse(93, -106, 6, 5, 0, 0, Math.PI * 2);
   ctx.fill();
@@ -1341,7 +1378,7 @@ function cow(t) {
   ctx.arc(94, -106, 2.2, 0, Math.PI * 2);
   ctx.fill();
   const flick = Math.max(0, Math.sin(t / 900)) ** 8 * 0.5;
-  ctx.fillStyle = '#9a4d22';
+  ctx.fillStyle = patch;
   ctx.beginPath();
   ctx.ellipse(76, -110, 11, 4.5, -0.25 - flick, 0, Math.PI * 2);
   ctx.fill();
@@ -1381,6 +1418,9 @@ function cow(t) {
   ctx.arc(0, 21, 2.5, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
+  if (bull) {
+    garland(t);
+  }
   ctx.restore();
 }
 
@@ -1584,6 +1624,9 @@ function wrestler(x, dir, look, pose) {
   segment([[19, -82.5], [23, -83.5]], 1.4, 'rgba(90,40,30,.55)');
   facialHair(look);
   hair(look);
+  if (look.wreath) {
+    wreath();
+  }
   ctx.beginPath();
   ctx.fillStyle = look.skin;
   ctx.ellipse(3, -91.5, 3.4, 4.6, 0, 0, Math.PI * 2);
@@ -1641,6 +1684,20 @@ function hair(look) {
     }
   }
   segment([[3, -104], [13, -106.5]], 2, 'rgba(255,255,255,.14)');
+}
+
+// Kranz: the oak-leaf wreath of the best wrestlers at a festival.
+function wreath() {
+  for (let i = 0; i <= 10; i++) {
+    const angle = Math.PI * (0.92 + i * 0.116);
+    const px = 10 + Math.cos(angle) * 16.5, py = -93 + Math.sin(angle) * 15.5;
+    ctx.fillStyle = i % 2 ? '#3f7a2a' : '#5e9c3c';
+    ctx.beginPath();
+    ctx.ellipse(px, py, 5, 2.6, angle + Math.PI / 2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  dot(-3, -103, 1.8, '#8a5a2a');
+  dot(21, -105, 1.8, '#8a5a2a');
 }
 
 function facialHair(look) {
@@ -1965,6 +2022,11 @@ function frame(now) {
   flag(now);
   cow(now);
   crowd(now);
+  if (crowned) {
+    // The winner's bull walks in from the left after the Schlussgang, and stays on later visits.
+    const walked = crownedAt ? Math.min(1, Math.max(0, (now - crownedAt - 1600) / 4000)) : 1;
+    cow(now, -120 + 270 * walked, 488, 0.62, true);
+  }
   const {you, them} = smooth(poses(now));
   if (anim && anim.kind === 'throw' && !anim.landed && now - anim.t0 >= anim.dur * THROW_LANDING) {
     anim.landed = true;
@@ -1980,7 +2042,7 @@ function frame(now) {
   const sway = reduced ? 0 : Math.sin(now / 650) * 3;
   const youX = posX(-1) + sway + you.shift, rivalX = posX(1) + sway + them.shift;
   const youFrames = frames(youX, 1, you, PLAYER_LOOKS[player]), rivalFrames = frames(rivalX, -1, them, rival.look);
-  const youLook = PLAYER_LOOKS[player];
+  const youLook = {...PLAYER_LOOKS[player], wreath: crowned};
   arms(rivalFrames, youFrames, -1, rival.look, them, 'far');
   wrestler(rivalX, -1, rival.look, them);
   arms(youFrames, rivalFrames, 1, youLook, you, 'far');
