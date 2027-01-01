@@ -21,6 +21,7 @@ header p{margin:0;font-size:15px;flex:1}
 select{font:inherit;font-size:16px;border:0;border-radius:10px;padding:8px 10px;min-height:44px;background:#fff;color:var(--ink)}
 .hud{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px;align-items:center;margin-bottom:8px;font-weight:700;font-size:14px}
 .hud .r{text-align:end}
+.badge{background:#ffd84d;color:var(--ink);border-radius:10px;padding:1px 8px;font-size:12px}
 .bar{height:10px;border-radius:5px;background:var(--deep);overflow:hidden;margin-top:4px}
 .bar i{display:block;height:100%;width:100%;background:#fff}
 .clock{background:#fff;color:var(--red);border-radius:20px;padding:4px 12px;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -70,7 +71,7 @@ footer{margin-top:16px;font-size:13px;opacity:.85}
 </select>
 </header>
 <div class="hud">
-<div><span data-i18n="you">Toi</span><div class="bar"><i id="stamina"></i></div></div>
+<div><span data-i18n="you">Toi</span> <span id="crownBadge" class="badge" hidden></span><div class="bar"><i id="stamina"></i></div></div>
 <div class="clock" id="clock">60 s</div>
 <div class="r" id="rivalName"></div>
 </div>
@@ -232,7 +233,7 @@ const TEXTS = {
     footer: "Un contre dans le dernier tiers de l'élan est parfait : ton saut croisé frappe plus fort. Contrer trop tôt, ou sur une feinte, te fige un instant. Après 60 secondes sans chute, la passe est nulle.",
     blocked: 'Contré', perfect: 'Parfait !', tooEarly: 'Trop tôt', fooled: 'Feinte !', wrongSide: 'Mauvaise prise !', hit: 'Touché !', missed: 'Dans le vide', countered: 'Il te prend !', through: '{name} passe !',
     winTitle: 'Gagné !', winText: '{name} est sur le dos en {seconds} secondes, avec {perfects} contres parfaits. Comme le veut la tradition, tu lui enlèves la sciure du dos.',
-    championTitle: 'Roi de la lutte !', championText: 'Cinq passes, cinq adversaires sur le dos. Comme à la Fête fédérale, tu gagnes la couronne de feuilles de chêne et le taureau du vainqueur, le Muni.',
+    championTitle: 'Roi de la lutte !', crownBadge: '🌿 Roi de la lutte', championText: 'Cinq passes, cinq adversaires sur le dos. Comme à la Fête fédérale, tu gagnes la couronne de feuilles de chêne et le taureau du vainqueur, le Muni.',
     lossTitle: '{name} gagne', lossText: "Il t'enlève la sciure du dos et te serre la main. Lis sa prise, et attends qu'elle se fixe avant de contrer.",
     drawTitle: 'Passe nulle', drawText: '60 secondes et personne sur le dos. Honneur aux deux.'
   },
@@ -251,7 +252,7 @@ const TEXTS = {
     footer: 'Eine Abwehr im letzten Drittel des Anlaufs ist perfekt: Dein Übersprung trifft stärker. Zu früh oder auf eine Finte abwehren hält dich kurz fest. Nach 60 Sekunden ohne Wurf ist der Gang gestellt.',
     blocked: 'Abgewehrt', perfect: 'Perfekt!', tooEarly: 'Zu früh', fooled: 'Finte!', wrongSide: 'Falscher Schwung!', hit: 'Treffer!', missed: 'Ins Leere', countered: 'Gekontert!', through: '{name} kommt durch!',
     winTitle: 'Gewonnen!', winText: 'Plattwurf nach {seconds} Sekunden, mit {perfects} perfekten Abwehren. Wie es der Brauch will, putzt du {name} das Sägemehl vom Rücken.',
-    championTitle: 'Schwingerkönig!', championText: 'Fünf Gänge, fünf Plattwürfe. Wie am Eidgenössischen bekommst du den Eichenlaubkranz und den Siegermuni.',
+    championTitle: 'Schwingerkönig!', crownBadge: '🌿 Schwingerkönig', championText: 'Fünf Gänge, fünf Plattwürfe. Wie am Eidgenössischen bekommst du den Eichenlaubkranz und den Siegermuni.',
     lossTitle: '{name} gewinnt', lossText: 'Er putzt dir das Sägemehl vom Rücken und gibt dir die Hand. Lies seinen Schwung und warte, bis er feststeht.',
     drawTitle: 'Gestellt', drawText: '60 Sekunden und niemand auf dem Rücken. Ehre beiden.'
   },
@@ -270,7 +271,7 @@ const TEXTS = {
     footer: "Una parata nell'ultimo terzo della carica è perfetta: il tuo Übersprung colpisce più forte. Parare troppo presto, o su una finta, ti blocca per un attimo. Dopo 60 secondi senza caduta, l'incontro è pari.",
     blocked: 'Parato', perfect: 'Perfetto!', tooEarly: 'Troppo presto', fooled: 'Finta!', wrongSide: 'Presa sbagliata!', hit: 'Colpito!', missed: 'A vuoto', countered: 'Contrattacco!', through: '{name} passa!',
     winTitle: 'Hai vinto!', winText: '{name} è sulla schiena in {seconds} secondi, con {perfects} parate perfette. Come vuole la tradizione, gli togli la segatura dalla schiena.',
-    championTitle: 'Re della lotta!', championText: 'Cinque incontri, cinque vittorie. Come alla Festa federale, vinci la corona di foglie di quercia e il toro del vincitore, il Muni.',
+    championTitle: 'Re della lotta!', crownBadge: '🌿 Re della lotta', championText: 'Cinque incontri, cinque vittorie. Come alla Festa federale, vinci la corona di foglie di quercia e il toro del vincitore, il Muni.',
     lossTitle: 'Vince {name}', lossText: 'Ti toglie la segatura dalla schiena e ti stringe la mano. Leggi la sua presa e aspetta che sia sicura prima di parare.',
     drawTitle: 'Pari', drawText: '60 secondi e nessuno sulla schiena. Onore a entrambi.'
   },
@@ -289,7 +290,7 @@ const TEXTS = {
     footer: 'A counter in the last third of the wind-up is perfect: your Übersprung hits harder. Countering too early, or on a fake, leaves you stuck for a moment. After 60 seconds without a throw, the bout is a draw (gestellt).',
     blocked: 'Blocked', perfect: 'Perfect!', tooEarly: 'Too early', fooled: 'Fooled!', wrongSide: 'Wrong throw!', hit: 'Hit!', missed: 'Nothing there', countered: 'Countered!', through: '{name} got through!',
     winTitle: 'You win!', winText: "Plattwurf in {seconds} seconds, with {perfects} perfect blocks. As tradition wants, you brush the sawdust off {name}'s back.",
-    championTitle: 'King of Schwingen!', championText: 'Five bouts, five wins. As at the Federal Festival, you get the oak-leaf wreath and the winner\'s bull, the Muni.',
+    championTitle: 'King of Schwingen!', crownBadge: '🌿 King of Schwingen', championText: 'Five bouts, five wins. As at the Federal Festival, you get the oak-leaf wreath and the winner\'s bull, the Muni.',
     lossTitle: '{name} wins', lossText: 'He brushes the sawdust off your back and shakes your hand. Read his throw, and wait for it to settle before you counter.',
     drawTitle: 'Gestellt', drawText: 'Sixty seconds and nobody on their back. A draw: honour to both.'
   }
@@ -302,7 +303,7 @@ const TEXTS_WOMEN = {
     introTitle: 'Prête ?',
     introText: "Chacune tient la culotte de l'autre : une main au Gurt, la ceinture dans le dos, l'autre au Gestöss, le bas roulé de la jambe. Quand ton adversaire clignote en rouge, elle annonce sa prise : un Kurz, qui tire sur tes épaules, ou un Brienz, qui vise tes jambes. Contre cette prise, puis lance un saut croisé pendant qu'elle est sonnée : un seul par contre, plus fort après un contre parfait. Contre quand l'anneau qui se referme touche la cible et devient doré : contre parfait. Après un moment, elle feinte une prise et passe à l'autre. Chaque passe gagnée t'amène à l'adversaire suivante, plus rapide et avec son propre style.",
     next: 'Adversaire suivante', attackSub: 'Quand elle est sonnée', countered: 'Elle te prend !',
-    championTitle: 'Reine de la lutte !',
+    championTitle: 'Reine de la lutte !', crownBadge: '🌿 Reine de la lutte',
     lossText: "Elle t'enlève la sciure du dos et te serre la main. Lis sa prise, et attends qu'elle se fixe avant de contrer."
   },
   de: {
@@ -311,7 +312,7 @@ const TEXTS_WOMEN = {
     canvas: 'Zwei Schwingerinnen halten sich an der Zwilchhose im Sägemehlring, vor einem Chalet, einer Kuh, einem See und den Alpen',
     introText: 'Jede hält die Zwilchhose der anderen: eine Hand am Gurt hinten, die andere am Gestöss, dem umgerollten Hosenbein. Wenn deine Gegnerin rot blinkt, zeigt sie ihren Schwung an: einen Kurz, der an deinen Schultern zieht, oder einen Brienzer, der auf deine Beine zielt. Wehr diesen Schwung ab, dann setz zum Übersprung an, solange sie benommen ist: einer pro Abwehr, stärker nach einer perfekten Abwehr. Wehr ab, wenn der Ring das Ziel erreicht und golden wird: perfekte Abwehr. Nach einer Weile täuscht sie einen Schwung an und wechselt. Jeder gewonnene Gang bringt dich zur nächsten Gegnerin, schneller und mit eigenem Stil.',
     highSub: 'Ihren Kurz abwehren', lowSub: 'Ihren Brienzer abwehren', attackSub: 'Wenn sie benommen ist',
-    championTitle: 'Schwingerkönigin!',
+    championTitle: 'Schwingerkönigin!', crownBadge: '🌿 Schwingerkönigin',
     lossText: 'Sie putzt dir das Sägemehl vom Rücken und gibt dir die Hand. Lies ihren Schwung und warte, bis er feststeht.'
   },
   it: {
@@ -322,13 +323,13 @@ const TEXTS_WOMEN = {
     introText: "Ognuna tiene i pantaloni di lotta dell'altra: una mano alla cintura dietro (Gurt), l'altra all'orlo arrotolato della gamba (Gestöss). Quando la tua avversaria lampeggia di rosso, annuncia la sua presa: un Kurz, che tira sulle tue spalle, o un Brienzer, che mira alle tue gambe. Para quella presa, poi lancia un Übersprung mentre è stordita: uno per parata, più forte dopo una parata perfetta. Para quando l'anello che si chiude tocca il bersaglio e diventa dorato: parata perfetta. Dopo un po', finge una presa e passa all'altra. Ogni incontro vinto ti porta all'avversaria successiva, più veloce e con il suo stile.",
     attackSub: 'Quando è stordita',
     winText: '{name} è sulla schiena in {seconds} secondi, con {perfects} parate perfette. Come vuole la tradizione, le togli la segatura dalla schiena.',
-    championTitle: 'Regina della lotta!', drawText: '60 secondi e nessuna sulla schiena. Onore a entrambe.'
+    championTitle: 'Regina della lotta!', crownBadge: '🌿 Regina della lotta', drawText: '60 secondi e nessuna sulla schiena. Onore a entrambe.'
   },
   en: {
     introShort: 'Counter her throws at the right moment, then put her on her back.',
     introText: "Each holds the other's wrestling shorts: one hand on the Gurt, the belt at the back, the other on the Gestöss, the rolled hem of the leg. When your opponent flashes red, she shows her throw: a Kurz, pulling at your shoulders, or a Brienzer, going for your legs. Counter that throw, then go for an Übersprung while she is dizzy: one per counter, stronger after a perfect block. Counter when the closing ring reaches the target and turns gold: a perfect block. After a while, she fakes one throw and switches to the other. Each bout you win takes you to the next opponent, faster and with a style of their own.",
     highSub: 'Counter her Kurz', lowSub: 'Counter her Brienzer', attackSub: 'When she is dizzy',
-    championTitle: 'Queen of Schwingen!',
+    championTitle: 'Queen of Schwingen!', crownBadge: '🌿 Queen of Schwingen',
     lossText: 'She brushes the sawdust off your back and shakes your hand. Read her throw, and wait for it to settle before you counter.'
   }
 };
@@ -345,7 +346,9 @@ try {
 }
 
 function t(key, values = {}) {
-  const women = player === 'woman' ? TEXTS_WOMEN[language] : {};
+  // A result screen keeps the texts of the fight just played, even if the player switches for the next bout.
+  const shownPlayer = S && S.over ? S.player : player;
+  const women = shownPlayer === 'woman' ? TEXTS_WOMEN[language] : {};
   const text = women[key] ?? TEXTS[language][key];
   const filled = {name: rival.name, canton: rival.canton, bout, ...values};
   return text.replace(/\{(\w+)\}/g, (match, name) => filled[name]);
@@ -377,6 +380,8 @@ function applyLanguage() {
   });
   cv.setAttribute('aria-label', t('canvas'));
   $('rivalName').textContent = rival.name;
+  $('crownBadge').hidden = !crowned;
+  $('crownBadge').textContent = t('crownBadge');
   renderSoundButton();
   $('language').value = language;
   renderPanel();
@@ -636,7 +641,7 @@ function newFight(now) {
   return {
     running: true, over: null, bal: 0, stamina: 100, startedAt: now, endedAt: 0,
     phase: 'idle', phaseStart: now, phaseEnd: now + randomIdle(), windup: rules.windupStart,
-    side: 'high', feint: false, stuckUntil: 0, perfects: 0, perfectCounter: false, champion: false
+    side: 'high', feint: false, stuckUntil: 0, perfects: 0, perfectCounter: false, champion: false, player
   };
 }
 
@@ -787,12 +792,15 @@ function checkEnd(now) {
   }
   S.running = false;
   S.endedAt = now;
+  S.player = player;
   if (S.over === 'win') {
     S.champion = bout === BOUTS;
     if (S.champion) {
       crownedAt = crowned ? 0 : now;
       crowned = true;
       save(CROWN_KEY, 'yes');
+      $('crownBadge').hidden = false;
+      $('crownBadge').textContent = t('crownBadge');
     }
     bout = S.champion ? 1 : bout + 1;
     save(BOUT_KEY, bout);
@@ -1688,16 +1696,24 @@ function hair(look) {
 
 // Kranz: the oak-leaf wreath of the best wrestlers at a festival.
 function wreath() {
-  for (let i = 0; i <= 10; i++) {
-    const angle = Math.PI * (0.92 + i * 0.116);
-    const px = 10 + Math.cos(angle) * 16.5, py = -93 + Math.sin(angle) * 15.5;
-    ctx.fillStyle = i % 2 ? '#3f7a2a' : '#5e9c3c';
+  // Red and white ribbons hang from the back, then a thick band of oak leaves over the forehead and the top.
+  limb([[-6, -96], [-13, -86], [-12, -76]], [4, 4, 3], '#e0242c');
+  limb([[-4, -95], [-8, -84], [-5, -74]], [4, 4, 3], '#ffffff');
+  for (let i = 0; i <= 12; i++) {
+    const angle = Math.PI * (0.88 + i * 0.1);
+    const px = 10 + Math.cos(angle) * 17, py = -93 + Math.sin(angle) * 16;
+    ctx.fillStyle = i % 2 ? '#2f6b1f' : '#6fb043';
+    ctx.strokeStyle = '#1f4a14';
+    ctx.lineWidth = 0.8;
     ctx.beginPath();
-    ctx.ellipse(px, py, 5, 2.6, angle + Math.PI / 2, 0, Math.PI * 2);
+    ctx.ellipse(px, py, 7, 3.6, angle + Math.PI / 2, 0, Math.PI * 2);
     ctx.fill();
+    ctx.stroke();
   }
-  dot(-3, -103, 1.8, '#8a5a2a');
-  dot(21, -105, 1.8, '#8a5a2a');
+  [[-4, -103], [10, -110], [23, -104]].forEach(([px, py]) => {
+    dot(px, py, 2.6, '#a0692e');
+    dot(px, py - 1.8, 1.8, '#5a3a1a');
+  });
 }
 
 function facialHair(look) {
@@ -2042,7 +2058,7 @@ function frame(now) {
   const sway = reduced ? 0 : Math.sin(now / 650) * 3;
   const youX = posX(-1) + sway + you.shift, rivalX = posX(1) + sway + them.shift;
   const youFrames = frames(youX, 1, you, PLAYER_LOOKS[player]), rivalFrames = frames(rivalX, -1, them, rival.look);
-  const youLook = {...PLAYER_LOOKS[player], wreath: crowned};
+  const youLook = {...PLAYER_LOOKS[S ? S.player : player], wreath: crowned};
   arms(rivalFrames, youFrames, -1, rival.look, them, 'far');
   wrestler(rivalX, -1, rival.look, them);
   arms(youFrames, rivalFrames, 1, youLook, you, 'far');
@@ -2108,6 +2124,10 @@ document.querySelectorAll('[data-player]').forEach(button => {
   button.addEventListener('click', () => {
     player = button.dataset.player;
     save(PLAYER_KEY, player);
+    if (S && S.over) {
+      renderPanel();
+      return;
+    }
     backToStart();
   });
 });

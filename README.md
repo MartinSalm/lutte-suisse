@@ -39,7 +39,7 @@ Five bouts (Gänge): winning one brings the next opponent, losing or a draw mean
 | 4 | 0.92 s | Almost no pause between attacks, mostly Brienzer |
 | 5, the Schlussgang | 0.72 s, down to 0.38 s | Everything, with fakes |
 
-Winning the Schlussgang, the name of the final bout at a Swiss wrestling festival, makes you Schwingerkönig or Schwingerkönigin, the festival winner's real title. As at the real festival, the winner gets the oak-leaf wreath (Kranz) and the prize bull (Siegermuni): the bull walks into the meadow with flowers and a bell, and the game remembers it, so the wreath and the bull stay on later visits.
+Winning the Schlussgang, the name of the final bout at a Swiss wrestling festival, makes you Schwingerkönig or Schwingerkönigin, the festival winner's real title. As at the real festival, the winner gets the oak-leaf wreath (Kranz) and the prize bull (Siegermuni): the bull walks into the meadow with flowers and a bell, and the game remembers it, so the wreath, the bull and a title next to your name stay on later visits. It is kept in the browser's local storage: on that browser and device, until its site data is cleared, and not in a private window.
 
 Kurz, Brienzer and Übersprung are three of the main Schwingen throws (the federation's manuals). Schwingen has no names for blocks, so the buttons are named after the throw you counter.
 
