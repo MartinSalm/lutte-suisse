@@ -29,6 +29,8 @@ A live fight against five opponents in a row. You are the wrestler on the left; 
 
 Push the balance all the way to the opponent's side to throw them flat on their back. After 60 seconds without a throw, the fight is a draw (gestellt).
 
+After five losses in a row, the referee (Kampfrichter) comes to help you up with a word of advice, and sawdust drifts down over the ring.
+
 Five bouts (Gänge): winning one brings the next opponent, losing or a draw means trying the same one again. Progress is remembered. Every screen between bouts can restart from bout 1 or switch between man and woman. Each bout is quicker than the last, and each opponent has a style:
 
 | Bout | Wind-up at the start | Style |

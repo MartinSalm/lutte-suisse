@@ -175,6 +175,9 @@ const PLAYER_KEY = 'lutte-suisse-player';
 const CROWN_KEY = 'lutte-suisse-crowned';
 let crowned = false;
 let crownedAt = 0;
+// After five losses in a row, the referee comes to encourage the player.
+const LOSSES_FOR_REFEREE = 5;
+let lossStreak = 0;
 let bout = 1;
 let player = 'man';
 try {
@@ -234,6 +237,7 @@ const TEXTS = {
     blocked: 'Contré', perfect: 'Parfait !', tooEarly: 'Trop tôt', fooled: 'Feinte !', wrongSide: 'Mauvaise prise !', hit: 'Touché !', missed: 'Dans le vide', countered: 'Il te prend !', through: '{name} passe !',
     winTitle: 'Gagné !', winText: '{name} est sur le dos en {seconds} secondes, avec {perfects} contres parfaits. Comme le veut la tradition, tu lui enlèves la sciure du dos.',
     championTitle: 'Roi de la lutte !', crownBadge: '🌿 Roi de la lutte', championText: 'Cinq passes, cinq adversaires sur le dos. Comme à la Fête fédérale, tu gagnes la couronne de feuilles de chêne et le taureau du vainqueur, le Muni.',
+    refereeTitle: 'Le juge', refereeText: "Il te tend la main et te relève : « Cinq passes, c'est comme ça qu'on apprend. Attends que l'anneau devienne doré, puis contre. Courage ! »",
     lossTitle: '{name} gagne', lossText: "Il t'enlève la sciure du dos et te serre la main. Lis sa prise, et attends qu'elle se fixe avant de contrer.",
     drawTitle: 'Passe nulle', drawText: '60 secondes et personne sur le dos. Honneur aux deux.'
   },
@@ -253,6 +257,7 @@ const TEXTS = {
     blocked: 'Abgewehrt', perfect: 'Perfekt!', tooEarly: 'Zu früh', fooled: 'Finte!', wrongSide: 'Falscher Schwung!', hit: 'Treffer!', missed: 'Ins Leere', countered: 'Gekontert!', through: '{name} kommt durch!',
     winTitle: 'Gewonnen!', winText: 'Plattwurf nach {seconds} Sekunden, mit {perfects} perfekten Abwehren. Wie es der Brauch will, putzt du {name} das Sägemehl vom Rücken.',
     championTitle: 'Schwingerkönig!', crownBadge: '🌿 Schwingerkönig', championText: 'Fünf Gänge, fünf Plattwürfe. Wie am Eidgenössischen bekommst du den Eichenlaubkranz und den Siegermuni.',
+    refereeTitle: 'Der Kampfrichter', refereeText: 'Er reicht dir die Hand und hilft dir auf: «Fünf Gänge, so lernt man es. Warte, bis der Ring golden wird, dann wehr ab. Nur Mut!»',
     lossTitle: '{name} gewinnt', lossText: 'Er putzt dir das Sägemehl vom Rücken und gibt dir die Hand. Lies seinen Schwung und warte, bis er feststeht.',
     drawTitle: 'Gestellt', drawText: '60 Sekunden und niemand auf dem Rücken. Ehre beiden.'
   },
@@ -272,6 +277,7 @@ const TEXTS = {
     blocked: 'Parato', perfect: 'Perfetto!', tooEarly: 'Troppo presto', fooled: 'Finta!', wrongSide: 'Presa sbagliata!', hit: 'Colpito!', missed: 'A vuoto', countered: 'Contrattacco!', through: '{name} passa!',
     winTitle: 'Hai vinto!', winText: '{name} è sulla schiena in {seconds} secondi, con {perfects} parate perfette. Come vuole la tradizione, gli togli la segatura dalla schiena.',
     championTitle: 'Re della lotta!', crownBadge: '🌿 Re della lotta', championText: 'Cinque incontri, cinque vittorie. Come alla Festa federale, vinci la corona di foglie di quercia e il toro del vincitore, il Muni.',
+    refereeTitle: 'Il giudice', refereeText: "Ti tende la mano e ti aiuta a rialzarti: «Cinque incontri: è così che si impara. Aspetta che l'anello diventi dorato, poi para. Coraggio!»",
     lossTitle: 'Vince {name}', lossText: 'Ti toglie la segatura dalla schiena e ti stringe la mano. Leggi la sua presa e aspetta che sia sicura prima di parare.',
     drawTitle: 'Pari', drawText: '60 secondi e nessuno sulla schiena. Onore a entrambi.'
   },
@@ -291,6 +297,7 @@ const TEXTS = {
     blocked: 'Blocked', perfect: 'Perfect!', tooEarly: 'Too early', fooled: 'Fooled!', wrongSide: 'Wrong throw!', hit: 'Hit!', missed: 'Nothing there', countered: 'Countered!', through: '{name} got through!',
     winTitle: 'You win!', winText: "Plattwurf in {seconds} seconds, with {perfects} perfect blocks. As tradition wants, you brush the sawdust off {name}'s back.",
     championTitle: 'King of Schwingen!', crownBadge: '🌿 King of Schwingen', championText: 'Five bouts, five wins. As at the Federal Festival, you get the oak-leaf wreath and the winner\'s bull, the Muni.',
+    refereeTitle: 'The referee', refereeText: 'He offers you a hand and helps you up: "Five bouts: that is how everyone learns. Wait for the ring to turn gold, then counter. Chin up!"',
     lossTitle: '{name} wins', lossText: 'He brushes the sawdust off your back and shakes your hand. Read his throw, and wait for it to settle before you counter.',
     drawTitle: 'Gestellt', drawText: 'Sixty seconds and nobody on their back. A draw: honour to both.'
   }
@@ -366,7 +373,7 @@ function renderPanel() {
     return;
   }
   const seconds = Math.round((S.endedAt - S.startedAt) / 1000);
-  const result = S.over === 'win' && S.champion ? 'champion' : S.over;
+  const result = S.over === 'win' && S.champion ? 'champion' : S.referee ? 'referee' : S.over;
   $('panelTitle').textContent = t(result + 'Title');
   $('panelText').textContent = t(result + 'Text', {seconds, perfects: S.perfects});
   $('startButton').textContent = t({win: 'next', champion: 'restart'}[result] ?? 'again');
@@ -793,6 +800,11 @@ function checkEnd(now) {
   S.running = false;
   S.endedAt = now;
   S.player = player;
+  lossStreak = S.over === 'loss' ? lossStreak + 1 : 0;
+  S.referee = lossStreak === LOSSES_FOR_REFEREE;
+  if (S.referee) {
+    lossStreak = 0;
+  }
   if (S.over === 'win') {
     S.champion = bout === BOUTS;
     if (S.champion) {
@@ -817,6 +829,9 @@ function showEnd() {
     return;
   }
   jingle(S.over);
+  if (S.referee) {
+    sawdustShower();
+  }
   document.body.classList.remove('playing');
   renderPanel();
   $('panel').hidden = false;
@@ -1695,25 +1710,52 @@ function hair(look) {
 }
 
 // Kranz: the oak-leaf wreath of the best wrestlers at a festival.
+// Kranz, seen from the side: a band of oak leaves around the head above the brow, with the leaves
+// fanning upward like a crown (forward at the front, backward at the back) and red and white ribbons at the back.
 function wreath() {
-  // Red and white ribbons hang from the back, then a thick band of oak leaves over the forehead and the top.
-  limb([[-6, -96], [-13, -86], [-12, -76]], [4, 4, 3], '#e0242c');
-  limb([[-4, -95], [-8, -84], [-5, -74]], [4, 4, 3], '#ffffff');
-  for (let i = 0; i <= 12; i++) {
-    const angle = Math.PI * (0.88 + i * 0.1);
-    const px = 10 + Math.cos(angle) * 17, py = -93 + Math.sin(angle) * 16;
-    ctx.fillStyle = i % 2 ? '#2f6b1f' : '#6fb043';
-    ctx.strokeStyle = '#1f4a14';
-    ctx.lineWidth = 0.8;
-    ctx.beginPath();
-    ctx.ellipse(px, py, 7, 3.6, angle + Math.PI / 2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+  const centerX = 8, centerY = -104, radiusX = 15.5, radiusY = 3.5, tilt = 0.1;
+  const bandPoint = angle => {
+    const x = Math.cos(angle) * radiusX, y = Math.sin(angle) * radiusY;
+    return [centerX + x * Math.cos(tilt) - y * Math.sin(tilt), centerY + x * Math.sin(tilt) + y * Math.cos(tilt)];
+  };
+  limb([bandPoint(Math.PI), [-11, -93], [-12, -83]], [3.5, 3.5, 2.5], '#e0242c');
+  limb([bandPoint(Math.PI), [-7, -92], [-5, -82]], [3.5, 3.5, 2.5], '#ffffff');
+  // The back of the wreath first, darker, then the front over it.
+  for (const [from, to, shade] of [[Math.PI, Math.PI * 2, 0.75], [0, Math.PI, 1]]) {
+    for (let i = 0; i <= 8; i++) {
+      const angle = from + (to - from) * i / 8;
+      const [px, py] = bandPoint(angle);
+      oakLeaf(px, py, -Math.PI / 2 + Math.cos(angle) * 1.05, i % 2 ? '#3d7a26' : '#5c9e37', shade);
+    }
   }
-  [[-4, -103], [10, -110], [23, -104]].forEach(([px, py]) => {
-    dot(px, py, 2.6, '#a0692e');
-    dot(px, py - 1.8, 1.8, '#5a3a1a');
+  [[2, -109], [15, -110]].forEach(([px, py]) => {
+    dot(px, py, 2.2, '#a0692e');
+    dot(px, py - 1.7, 1.6, '#5a3a1a');
   });
+}
+
+// One oak leaf from its stem, pointing along angle: wavy edges and a midrib.
+function oakLeaf(x, y, angle, color, shade) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.scale(0.85, 0.85);
+  ctx.globalAlpha = shade;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.bezierCurveTo(2, -3.5, 4, -2, 5, -3.6);
+  ctx.bezierCurveTo(6.5, -2, 8, -3.2, 9.5, -1.6);
+  ctx.quadraticCurveTo(11.5, 0, 9.5, 1.6);
+  ctx.bezierCurveTo(8, 3.2, 6.5, 2, 5, 3.6);
+  ctx.bezierCurveTo(4, 2, 2, 3.5, 0, 0);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(20,50,10,.55)';
+  ctx.lineWidth = 0.6;
+  ctx.stroke();
+  segment([[0.5, 0], [9, 0]], 0.5, 'rgba(230,240,200,.6)');
+  ctx.globalAlpha = 1;
+  ctx.restore();
 }
 
 function facialHair(look) {
@@ -2011,11 +2053,24 @@ function drawParticles() {
   particles.forEach(p => {
     p.x += p.vx;
     p.y += p.vy;
-    p.vy += 0.18;
-    p.life -= 0.025;
+    p.vy += p.gravity ?? 0.18;
+    p.life -= p.decay ?? 0.025;
     ctx.fillStyle = `rgba(233,200,142,${p.life})`;
-    ctx.fillRect(p.x, p.y, 4, 4);
+    ctx.fillRect(p.x, p.y, p.size ?? 4, p.size ?? 4);
   });
+}
+
+// The referee's consolation: sawdust drifting down over the whole ring, like a handful thrown in the air.
+function sawdustShower() {
+  if (reduced) {
+    return;
+  }
+  for (let i = 0; i < 220; i++) {
+    particles.push({
+      x: Math.random() * W, y: -Math.random() * 300, vx: (Math.random() - 0.5) * 1.2, vy: 1 + Math.random() * 1.5,
+      life: 1, decay: 0.004, gravity: 0.01, size: 3 + Math.random() * 3
+    });
+  }
 }
 
 function frame(now) {
